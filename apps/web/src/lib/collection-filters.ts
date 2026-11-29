@@ -29,13 +29,50 @@ export function toggleValue<T>(list: T[], value: T): T[] {
 		: [...list, value];
 }
 
-/** The subset of a record the filters look at. */
-export interface FilterableRecord {
+/** The subset of a copy the filters look at. */
+interface FilterableEdition {
 	colorName: string | null;
 	colorPalette: string | null;
 	size: string | null;
 	year: number | null;
 	notes: string | null;
+}
+
+/**
+ * The subset of a record the filters look at. A record with other editions
+ * (a 7" and a 12" of the same single, say) matches a pick if any of them does,
+ * and counts once towards every value its editions have between them.
+ */
+export interface FilterableRecord extends FilterableEdition {
+	editions?: FilterableEdition[];
+}
+
+/** The record's own copy, then its other editions. */
+function editionsOf(record: FilterableRecord): FilterableEdition[] {
+	return record.editions?.length ? [record, ...record.editions] : [record];
+}
+
+/** Every distinct value `pick` finds across the record's editions. */
+function valuesOf<T>(
+	record: FilterableRecord,
+	pick: (edition: FilterableEdition) => T | null | undefined,
+): Set<T> {
+	const values = new Set<T>();
+	for (const edition of editionsOf(record)) {
+		const value = pick(edition);
+		if (value != null) values.add(value);
+	}
+	return values;
+}
+
+const colorOf = (e: FilterableEdition) => e.colorName ?? DEFAULT_COLOR_NAME;
+const sizeOf = (e: FilterableEdition) => e.size || null;
+const decadeOfEdition = (e: FilterableEdition) => decadeOf(e.year);
+const notedOf = (e: FilterableEdition) => Boolean(e.notes?.trim());
+
+/** Whether any of `values` is one of the `picks` (no picks matches anything). */
+function picked<T>(picks: T[], values: Set<T>): boolean {
+	return picks.length === 0 || picks.some((p) => values.has(p));
 }
 
 export function hasAnyFilter(f: CollectionFilters): boolean {
@@ -58,19 +95,12 @@ export function matchesFilters(
 	record: FilterableRecord,
 	f: CollectionFilters,
 ): boolean {
-	if (
-		f.colors.length > 0 &&
-		!f.colors.includes(record.colorName ?? DEFAULT_COLOR_NAME)
-	)
-		return false;
-	if (f.sizes.length > 0 && !(record.size && f.sizes.includes(record.size)))
-		return false;
-	if (f.decades.length > 0) {
-		const decade = decadeOf(record.year);
-		if (decade == null || !f.decades.includes(decade)) return false;
-	}
-	if (f.notes && !record.notes?.trim()) return false;
-	return true;
+	return (
+		picked(f.colors, valuesOf(record, colorOf)) &&
+		picked(f.sizes, valuesOf(record, sizeOf)) &&
+		picked(f.decades, valuesOf(record, decadeOfEdition)) &&
+		(!f.notes || editionsOf(record).some(notedOf))
+	);
 }
 
 export interface Facet<T> {
@@ -105,22 +135,27 @@ export function buildFacets(records: FilterableRecord[]): CollectionFacets {
 	const decades = new Map<number, number>();
 	let notes = 0;
 	for (const r of records) {
-		const name = r.colorName ?? DEFAULT_COLOR_NAME;
-		const existing = colors.get(name);
-		if (existing) existing.count++;
-		else
-			colors.set(name, {
-				value: name,
-				count: 1,
-				swatch:
-					name === DEFAULT_COLOR_NAME
-						? null
-						: (parseColorPalette(r.colorPalette)?.dominant ?? null),
-			});
-		if (r.size) sizes.set(r.size, (sizes.get(r.size) ?? 0) + 1);
-		const decade = decadeOf(r.year);
-		if (decade != null) decades.set(decade, (decades.get(decade) ?? 0) + 1);
-		if (r.notes?.trim()) notes++;
+		for (const edition of editionsOf(r)) {
+			const name = colorOf(edition);
+			if (!colors.has(name))
+				colors.set(name, {
+					value: name,
+					count: 0,
+					swatch:
+						name === DEFAULT_COLOR_NAME
+							? null
+							: (parseColorPalette(edition.colorPalette)?.dominant ?? null),
+				});
+		}
+		for (const name of valuesOf(r, colorOf)) {
+			const facet = colors.get(name);
+			if (facet) facet.count++;
+		}
+		for (const size of valuesOf(r, sizeOf))
+			sizes.set(size, (sizes.get(size) ?? 0) + 1);
+		for (const decade of valuesOf(r, decadeOfEdition))
+			decades.set(decade, (decades.get(decade) ?? 0) + 1);
+		if (editionsOf(r).some(notedOf)) notes++;
 	}
 	const colorList = [...colors.values()].sort((a, b) => b.count - a.count);
 	const sizeList = [...sizes]
@@ -166,16 +201,16 @@ export function facetCounts(
 	const withoutDecades = { ...f, decades: [] };
 	const withoutNotes = { ...f, notes: false };
 	for (const r of records) {
-		if (matchesFilters(r, withoutColors)) {
-			const name = r.colorName ?? DEFAULT_COLOR_NAME;
-			colors.set(name, (colors.get(name) ?? 0) + 1);
-		}
-		if (r.size && matchesFilters(r, withoutSizes))
-			sizes.set(r.size, (sizes.get(r.size) ?? 0) + 1);
-		const decade = decadeOf(r.year);
-		if (decade != null && matchesFilters(r, withoutDecades))
-			decades.set(decade, (decades.get(decade) ?? 0) + 1);
-		if (r.notes?.trim() && matchesFilters(r, withoutNotes)) notes++;
+		if (matchesFilters(r, withoutColors))
+			for (const name of valuesOf(r, colorOf))
+				colors.set(name, (colors.get(name) ?? 0) + 1);
+		if (matchesFilters(r, withoutSizes))
+			for (const size of valuesOf(r, sizeOf))
+				sizes.set(size, (sizes.get(size) ?? 0) + 1);
+		if (matchesFilters(r, withoutDecades))
+			for (const decade of valuesOf(r, decadeOfEdition))
+				decades.set(decade, (decades.get(decade) ?? 0) + 1);
+		if (editionsOf(r).some(notedOf) && matchesFilters(r, withoutNotes)) notes++;
 	}
 	return { colors, sizes, decades, notes };
 }

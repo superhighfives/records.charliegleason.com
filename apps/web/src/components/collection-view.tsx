@@ -1,3 +1,4 @@
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -281,6 +282,17 @@ export function CollectionView({
 			window.removeEventListener("pointerdown", onPointer, true);
 		};
 	}, []);
+	// "/" jumps to the search box, as on the admin list.
+	const searchRef = useRef<HTMLInputElement>(null);
+	useHotkeys([
+		{
+			hotkey: "/",
+			callback: (e) => {
+				e.preventDefault();
+				searchRef.current?.focus();
+			},
+		},
+	]);
 	const wasOpenRef = useRef(false);
 	const enterAnimation = open && !wasOpenRef.current && animateOpenRef.current;
 	useEffect(() => {
@@ -335,6 +347,8 @@ export function CollectionView({
 					/>
 				</Link>
 				<Input
+					ref={searchRef}
+					aria-keyshortcuts="/"
 					value={search}
 					onChange={(e) => setSearch(e.target.value)}
 					placeholder="Search records…"

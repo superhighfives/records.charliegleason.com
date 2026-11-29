@@ -129,28 +129,45 @@ type RecordRowWithColor = RecordRow & {
 };
 
 /**
- * The public shape of a record — the full row minus the admin-only fields, plus a
- * derived `copies` count (how many physical copies of this album the collector
- * owns: 1 for a normal record, ≥2 when secondary copies are linked to it via
- * `copyOf`), and the joined color chip's name + reference vinyl texture (for
- * `VinylDisc`). Secondary copies themselves are never in the public list.
+ * One published copy of a record as the public sees it: the full row minus the
+ * admin-only fields, plus the joined color chip's name + reference vinyl texture
+ * (for `VinylDisc`). A copy can differ from its primary in every way but the album
+ * — another pressing, sleeve, size or colour — so each keeps its own fields.
  */
-export type PublicRecord = Omit<
+export type PublicEdition = Omit<
 	RecordRowWithColor,
 	(typeof ADMIN_ONLY_FIELDS)[number]
-> & {
+>;
+
+/**
+ * The public shape of a record: its primary copy, plus a derived `copies` count
+ * (how many physical copies of this album the collector owns: 1 for a normal
+ * record, ≥2 when secondary copies are linked to it via `copyOf`) and `editions`,
+ * the secondary copies that are themselves published, oldest first. Secondary
+ * copies never get their own place in the public list — they're shown as a stack
+ * under their primary.
+ */
+export type PublicRecord = PublicEdition & {
 	copies: number;
+	editions: PublicEdition[];
 };
 
 /**
  * Drop the admin-only fields from a row so it's safe to return publicly. `copies`
- * is the number of physical copies owned (default 1); `listPublicRecords` passes
- * the real count for a primary that has linked secondary copies.
+ * is the number of physical copies owned (default 1) and `editions` the published
+ * secondary copies; `listPublicRecords` passes both for a primary that has linked
+ * secondary copies.
  */
 export function toPublicRecord(
 	row: RecordRowWithColor,
 	copies = 1,
+	editions: PublicEdition[] = [],
 ): PublicRecord {
+	return { ...toPublicEdition(row), copies, editions };
+}
+
+/** Drop the admin-only fields from a row — see {@link toPublicRecord}. */
+function toPublicEdition(row: RecordRowWithColor): PublicEdition {
 	const {
 		capturePhotoKey: _capture,
 		manualValue: _manual,
@@ -166,7 +183,6 @@ export function toPublicRecord(
 	const approved = rest.professionalStatus === "approved";
 	return {
 		...rest,
-		copies,
 		// Only expose the professional image once approved. `/api/photos/$` serves any
 		// R2 key by passthrough, so leaking a `ready` (unreviewed) key here would make
 		// the generation publicly fetchable and bypass the review gate.
@@ -214,11 +230,11 @@ export const listPublicRecords = createServerFn({ method: "GET" }).handler(() =>
 			.groupBy(records.copyOf);
 		const copiesByPrimary = new Map(copyCounts.map((r) => [r.copyOf, r.count]));
 		// Public = published AND has an identity (a master album and/or a specific
-		// release — some releases have no master group on Discogs at all), AND is
-		// not itself a secondary copy (those are represented by the primary's count,
-		// not their own tile). The identity requirement is defence-in-depth for the
-		// publish gate: even if a row slipped to `complete` without one, it never
-		// surfaces publicly without something to link back to Discogs.
+		// release — some releases have no master group on Discogs at all). The
+		// identity requirement is defence-in-depth for the publish gate: even if a
+		// row slipped to `complete` without one, it never surfaces publicly without
+		// something to link back to Discogs. Secondary copies come back too, but
+		// only as their primary's `editions`, never as a record of their own.
 		const rows = await db
 			.select({
 				...getTableColumns(records),
@@ -234,14 +250,28 @@ export const listPublicRecords = createServerFn({ method: "GET" }).handler(() =>
 				and(
 					eq(records.status, "complete"),
 					or(isNotNull(records.masterId), isNotNull(records.discogsId)),
-					isNull(records.copyOf),
 				),
 			)
 			.orderBy(desc(records.createdAt));
+		// Rows are newest first, so walk them backwards to list each primary's
+		// editions oldest first. A copy whose primary isn't public is dropped.
+		const editionsByPrimary = new Map<number, PublicEdition[]>();
+		for (const row of [...rows].reverse()) {
+			if (row.copyOf == null) continue;
+			const list = editionsByPrimary.get(row.copyOf) ?? [];
+			list.push(toPublicEdition(row));
+			editionsByPrimary.set(row.copyOf, list);
+		}
 		// `copies` = the primary itself (1) plus any secondaries pointing at it.
-		return rows.map((row) =>
-			toPublicRecord(row, 1 + (copiesByPrimary.get(row.id) ?? 0)),
-		);
+		return rows
+			.filter((row) => row.copyOf == null)
+			.map((row) =>
+				toPublicRecord(
+					row,
+					1 + (copiesByPrimary.get(row.id) ?? 0),
+					editionsByPrimary.get(row.id),
+				),
+			);
 	}),
 );
 

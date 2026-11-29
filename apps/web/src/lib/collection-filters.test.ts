@@ -143,6 +143,42 @@ describe("facetCounts", () => {
 	});
 });
 
+describe("editions", () => {
+	// A 7" single with two 12" editions, one of them red.
+	const single = rec({
+		size: '7"',
+		editions: [
+			rec({ size: '12"' }),
+			rec({ size: '12"', colorName: "Red", colorPalette: null }),
+		],
+	});
+	it("matches a pick any edition has", () => {
+		expect(matchesFilters(single, { ...NO_FILTERS, sizes: ['12"'] })).toBe(
+			true,
+		);
+		expect(matchesFilters(single, { ...NO_FILTERS, colors: ["Red"] })).toBe(
+			true,
+		);
+		expect(matchesFilters(single, { ...NO_FILTERS, sizes: ['10"'] })).toBe(
+			false,
+		);
+	});
+	it("counts a record once per value across its editions", () => {
+		const facets = buildFacets([single]);
+		expect(facets.sizes).toEqual([
+			{ value: '12"', count: 1 },
+			{ value: '7"', count: 1 },
+		]);
+		expect(facets.colors.map((c) => [c.value, c.count])).toEqual([
+			["Black", 1],
+			["Red", 1],
+		]);
+		const c = facetCounts([single], NO_FILTERS);
+		expect(c.sizes.get('12"')).toBe(1);
+		expect(c.sizes.get('7"')).toBe(1);
+	});
+});
+
 describe("sortRecords", () => {
 	const records = [
 		{ id: 1, title: "b", artist: "Zed", year: 1990, size: '7"' },

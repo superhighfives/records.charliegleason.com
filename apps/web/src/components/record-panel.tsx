@@ -21,7 +21,7 @@ import {
 	useState,
 } from "react";
 
-import { FadeImage } from "#/components/fade-image";
+import { FadeImage, preloadImage } from "#/components/fade-image";
 import { NotesContent } from "#/components/notes-content";
 import { SleevePlaceholder } from "#/components/sleeve-placeholder";
 import { Button } from "#/components/ui/button";
@@ -48,16 +48,17 @@ import { effectiveValue, formatMoney, parseValueBreakdown } from "#/lib/value";
 export type PanelRecord = Omit<
 	PublicRecord,
 	| "copies"
+	| "editions"
 	| "colorName"
 	| "colorTextureImageKey"
 	| "colorTextureStatus"
 	| "colorPalette"
 	| "colorTranslucent"
 > &
-	// `copies` (physical copies owned) is derived on the public list; the admin drawer
-	// passes a raw row without it, so it's optional here — the "Copies" line only shows
-	// when it's ≥ 2 anyway.
-	Partial<Pick<PublicRecord, "copies">> &
+	// `copies` (physical copies owned) and `editions` (the published ones besides
+	// this, which the panel switches between) are derived on the public list; the
+	// admin drawer passes a raw row without them, so they're optional here.
+	Partial<Pick<PublicRecord, "copies"> & { editions: PanelEdition[] }> &
 	// The color chip's joined name/texture/palette (see `listPublicRecords`) —
 	// likewise optional, since the admin drawer passes a raw `records` row with
 	// only `colorId`.
@@ -81,6 +82,9 @@ export type PanelRecord = Omit<
 			| "discogsValueFetchedAt"
 		>
 	>;
+
+/** One copy of a record the panel can show: the record or one of its editions. */
+export type PanelEdition = Omit<PanelRecord, "copies" | "editions">;
 
 /** A headline fact rendered as a bordered card (the OpenRouter-style stat grid). */
 function Stat({ label, children }: { label: string; children: ReactNode }) {
@@ -241,6 +245,113 @@ function CoverZoom({
 	);
 }
 
+/** "7\" Single" — what tells one edition from another at a glance. */
+function editionLabel(edition: PanelEdition): string {
+	return [edition.size, edition.format].filter(Boolean).join(" ") || "Edition";
+}
+
+/**
+ * A record with more than one edition — the same album as a 7" and a 12",
+ * say, each in its own sleeve — lists them as small covers to pick between,
+ * the one showing ringed.
+ */
+function EditionPicker({
+	editions,
+	index,
+	onPick,
+}: {
+	editions: PanelEdition[];
+	index: number;
+	onPick: (index: number) => void;
+}) {
+	return (
+		<div className="space-y-1">
+			<p className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+				Editions
+			</p>
+			<div className="flex gap-1.5">
+				{editions.map((edition, i) => {
+					const cover = displayCoverKey(edition);
+					return (
+						<button
+							key={edition.id}
+							type="button"
+							onClick={() => onPick(i)}
+							aria-pressed={i === index}
+							aria-label={`Edition ${i + 1} of ${editions.length}: ${editionLabel(edition)}`}
+							title={editionLabel(edition)}
+							className={cn(
+								"size-7 overflow-hidden rounded-sm opacity-60 ring-offset-2 ring-offset-background transition-[opacity,box-shadow] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+								i === index && "opacity-100 ring-1 ring-foreground/70",
+							)}
+						>
+							{cover ? (
+								<img
+									src={photoUrl(cover, 500)}
+									alt=""
+									className="size-full object-cover"
+								/>
+							) : (
+								<SleevePlaceholder />
+							)}
+						</button>
+					);
+				})}
+			</div>
+		</div>
+	);
+}
+
+/**
+ * The other editions' sleeves, stacked behind the header's cover and
+ * peeking out above it. Each brings its edition to the front when clicked.
+ * At most two: past that, the stack would only reach further up the header.
+ */
+function EditionStack({
+	editions,
+	index,
+	onPick,
+}: {
+	editions: PanelEdition[];
+	index: number;
+	onPick: (index: number) => void;
+}) {
+	// The editions after the one showing, wrapping round, nearest first.
+	const behind = editions
+		.map((_, i) => (index + 1 + i) % editions.length)
+		.filter((i) => i !== index)
+		.slice(0, 2);
+	return (
+		<>
+			{[...behind].reverse().map((i) => {
+				const depth = behind.indexOf(i) + 1;
+				const cover = displayCoverKey(editions[i]);
+				return (
+					<button
+						key={editions[i].id}
+						type="button"
+						onClick={() => onPick(i)}
+						aria-label={`Show edition ${i + 1}: ${editionLabel(editions[i])}`}
+						data-depth={depth}
+						className="edition-sleeve absolute inset-0 drop-shadow-lg"
+					>
+						{cover ? (
+							<img
+								src={photoUrl(cover, 500)}
+								alt=""
+								className="size-full object-cover"
+								style={{ clipPath: sleeveEdgeClipPath(editions[i].id) }}
+							/>
+						) : (
+							<SleevePlaceholder />
+						)}
+					</button>
+				);
+			})}
+		</>
+	);
+}
+
 /**
  * Paging through the collection, top left across from the close button —
  * fixed in place, so it doesn't move with the panel's height from one record
@@ -342,12 +453,37 @@ export function RecordPanel({
 	// to another record remounts this component with a fresh state.
 	const [copied, setCopied] = useState<"catno" | "link" | null>(null);
 
+	// Which of the record's editions is showing — its own copy (0) first. Like
+	// `copied`, starts afresh on every record. Everything about the copy in
+	// hand (its cover, vinyl, size, pressing) follows the one picked; the link
+	// stays the record's own.
+	const editions: PanelEdition[] = [record, ...(record.editions ?? [])];
+	const [editionIndex, setEditionIndex] = useState(0);
+	const edition = editions[editionIndex] ?? record;
+	// Set once a different edition's been picked, so its cover comes forward
+	// off the stack — but not when the panel first opens.
+	const [swapped, setSwapped] = useState(false);
+	const pickEdition = (i: number) => {
+		if (i === editionIndex) return;
+		setEditionIndex(i);
+		setSwapped(true);
+	};
+	// The other editions' covers, ready before they're picked.
+	const editionCovers = editions
+		.map((e) => displayCoverKey(e))
+		.filter((key) => key != null)
+		.join(" ");
+	useEffect(() => {
+		for (const key of editionCovers.split(" ").filter(Boolean))
+			preloadImage(photoUrl(key, 500));
+	}, [editionCovers]);
+
 	// Echoes the collection grid's title treatment (see RecordTile) — same
 	// `.title-palette` gradient, same default-chip fallback to the site accent.
-	const isDefaultColor = record.colorName === DEFAULT_COLOR_NAME;
+	const isDefaultColor = edition.colorName === DEFAULT_COLOR_NAME;
 	const palette = isDefaultColor
 		? null
-		: parseColorPalette(record.colorPalette);
+		: parseColorPalette(edition.colorPalette);
 	const paletteFrom = palette?.colors[0];
 	const paletteTo = palette?.colors[1] ?? palette?.colors[0];
 
@@ -386,13 +522,13 @@ export function RecordPanel({
 	// master (the album as a work). Public records carry at least one of the two
 	// (some releases have no master group on Discogs at all), so there is
 	// normally a target either way.
-	const discogsId = record.discogsId ?? record.masterId;
-	const discogsHref = record.discogsId
-		? (record.discogsUrl ??
-			`https://www.discogs.com/release/${record.discogsId}`)
-		: record.masterId
-			? `https://www.discogs.com/master/${record.masterId}`
-			: (record.discogsUrl ?? null);
+	const discogsId = edition.discogsId ?? edition.masterId;
+	const discogsHref = edition.discogsId
+		? (edition.discogsUrl ??
+			`https://www.discogs.com/release/${edition.discogsId}`)
+		: edition.masterId
+			? `https://www.discogs.com/master/${edition.masterId}`
+			: (edition.discogsUrl ?? null);
 
 	// Clear the "copied" tick after a moment. Driven by an effect so the timer is
 	// cancelled on unmount (paging remounts the panel), avoiding a state update on
@@ -405,7 +541,7 @@ export function RecordPanel({
 
 	// Admin drawer falls back to the raw capture so an in-progress record still
 	// shows an image; the public panel shows only an approved photo (else nothing).
-	const cover = displayCoverKey(record, { includeCapture: admin });
+	const cover = displayCoverKey(edition, { includeCapture: admin });
 	// The header's backdrop: a soft mesh of the cover's key colours, sampled
 	// from the thumbnail it already shows (so it's a cache hit).
 	const [meshColors, setMeshColors] = useState<string[] | null>(null);
@@ -421,8 +557,8 @@ export function RecordPanel({
 		};
 	}, [cover]);
 
-	const added = record.createdAt
-		? record.createdAt.toLocaleDateString(undefined, {
+	const added = edition.createdAt
+		? edition.createdAt.toLocaleDateString(undefined, {
 				year: "numeric",
 				month: "short",
 				day: "numeric",
@@ -595,7 +731,7 @@ export function RecordPanel({
 						</SheetTitle>
 						<SheetDescription className="font-serif text-pretty">
 							{record.artist}
-							{record.year ? ` · ${record.year}` : ""}
+							{edition.year ? ` · ${edition.year}` : ""}
 						</SheetDescription>
 						{admin && record.discogsId && (
 							<span className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand/15 px-2 py-0.5 text-xs font-medium text-brand-strong">
@@ -603,7 +739,7 @@ export function RecordPanel({
 								Release pinned
 							</span>
 						)}
-						{discogsHref && (
+						{(discogsHref || editions.length > 1) && (
 							<div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
 								{discogsHref && (
 									<div className="space-y-0.5">
@@ -621,6 +757,13 @@ export function RecordPanel({
 										</a>
 									</div>
 								)}
+								{editions.length > 1 && (
+									<EditionPicker
+										editions={editions}
+										index={editionIndex}
+										onPick={pickEdition}
+									/>
+								)}
 							</div>
 						)}
 					</div>
@@ -631,6 +774,13 @@ export function RecordPanel({
 						data-panel-slide=""
 						className="absolute right-8 -bottom-8 z-10 aspect-square w-44"
 					>
+						{editions.length > 1 && (
+							<EditionStack
+								editions={editions}
+								index={editionIndex}
+								onPick={pickEdition}
+							/>
+						)}
 						<VinylDisc
 							// `.vinyl-disc`'s rest position sits directly behind the cover, but
 							// while the cover is still loading its `FadeImage` is transparent
@@ -653,24 +803,26 @@ export function RecordPanel({
 								"inset-[12%] opacity-0",
 								coverReady && "opacity-100 vinyl-peek--static",
 							)}
-							colorName={record.colorName}
-							textureImageKey={record.colorTextureImageKey}
-							textureStatus={record.colorTextureStatus}
-							translucent={record.colorTranslucent}
-							size={record.size}
-							discCount={record.discCount}
+							colorName={edition.colorName}
+							textureImageKey={edition.colorTextureImageKey}
+							textureStatus={edition.colorTextureStatus}
+							translucent={edition.colorTranslucent}
+							size={edition.size}
+							discCount={edition.discCount}
 						/>
 						<CoverZoom
+							// A picked edition's cover comes forward off the stack.
+							key={edition.id}
 							coverKey={cover}
-							seed={record.id}
+							seed={edition.id}
 							onOpenChange={setZoomOpen}
 							onReveal={() => setCoverReady(true)}
-							className="relative size-full"
+							className={cn("relative size-full", swapped && "edition-front")}
 						/>
 					</div>
 				</div>
 
-				{record.notes && (
+				{edition.notes && (
 					<div
 						data-panel-slide-items=""
 						className="relative overflow-hidden border-t border-brand bg-gradient-to-br from-brand/10 via-brand/[0.04] to-transparent p-4"
@@ -679,31 +831,31 @@ export function RecordPanel({
 							Notes
 						</h3>
 						<NotesContent className="font-notes leading-relaxed text-pretty text-foreground/90">
-							{record.notes}
+							{edition.notes}
 						</NotesContent>
 					</div>
 				)}
 
 				<div data-panel-slide-items="" className="p-6 space-y-6 border-t">
 					<div className="grid grid-cols-3 gap-2">
-						<Stat label="Year">{dash(record.year)}</Stat>
-						<Stat label="Format">{dash(record.format)}</Stat>
-						<Stat label="Size">{dash(record.size)}</Stat>
+						<Stat label="Year">{dash(edition.year)}</Stat>
+						<Stat label="Format">{dash(edition.format)}</Stat>
+						<Stat label="Size">{dash(edition.size)}</Stat>
 					</div>
 
 					<div>
 						<dl className="divide-y divide-border">
-							<Spec label="Genre">{dash(record.genre)}</Spec>
-							<Spec label="Label">{dash(record.label)}</Spec>
+							<Spec label="Genre">{dash(edition.genre)}</Spec>
+							<Spec label="Label">{dash(edition.label)}</Spec>
 							<Spec label="Added">{dash(added)}</Spec>
-							{record.catno && (
+							{edition.catno && (
 								<Spec label="Cat No.">
 									<button
 										type="button"
-										onClick={() => copy(record.catno, "catno")}
+										onClick={() => copy(edition.catno, "catno")}
 										className="inline-flex items-center gap-1.5 text-sm font-medium hover:text-brand"
 									>
-										{record.catno}
+										{edition.catno}
 										{copied === "catno" ? (
 											<Check className="size-3" />
 										) : (
@@ -712,7 +864,8 @@ export function RecordPanel({
 									</button>
 								</Spec>
 							)}
-							{record.copies != null && record.copies > 1 && (
+							{/* Copies the Editions picker can't show (not published yet). */}
+							{record.copies != null && record.copies > editions.length && (
 								<Spec label="Copies">{record.copies} copies</Spec>
 							)}
 							{record.pitchforkScore != null && (

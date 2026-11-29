@@ -145,9 +145,19 @@ const TableRow = memo(function TableRow({
 	onOpen: (record: PublicRecord) => void;
 }) {
 	const cover = displayCoverKey(record);
+	// Other editions sit as a stack of sleeves behind the cover, at most two.
+	const stacked = Math.min(record.editions.length, 2);
 	return (
 		<tr data-active={active ? "" : undefined}>
-			<td className="collection-table-cover">
+			<td
+				className="collection-table-cover"
+				data-stack={stacked || undefined}
+				title={
+					record.editions.length
+						? `${record.editions.length + 1} editions`
+						: undefined
+				}
+			>
 				{cover ? (
 					<FadeImage
 						// 500, not a width tuned to this 40px box: the photo route
@@ -175,9 +185,9 @@ const TableRow = memo(function TableRow({
 			</td>
 			<td className="text-muted-foreground">{record.artist}</td>
 			<td className="collection-table-mono">{record.year}</td>
-			<td className="collection-table-mono">{record.size}</td>
+			<td className="collection-table-mono">{editionSizes(record)}</td>
 			<td>
-				{hasNotes(record) && (
+				{[record, ...record.editions].some(hasNotes) && (
 					<span className="collection-table-notes" title="Has notes">
 						<span className="sr-only">Has notes</span>
 					</span>
@@ -186,3 +196,11 @@ const TableRow = memo(function TableRow({
 		</tr>
 	);
 });
+
+/** Every size the record's editions come in, its own first: `7" · 12"`. */
+function editionSizes(record: PublicRecord): string | null {
+	const sizes = new Set(
+		[record, ...record.editions].map((e) => e.size).filter(Boolean),
+	);
+	return sizes.size ? [...sizes].join(" · ") : null;
+}
