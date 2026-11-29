@@ -154,13 +154,12 @@ export function useRecordPanelSwap(
 		}
 		meshArrived(panel, m);
 
-		// Between editions, the next one comes in from the right as the next
-		// record does.
-		const step =
-			prev.id === record.id
-				? record.edition - prev.edition
-				: record.index - prev.index;
-		const dx = reduced ? 0 : Math.sign(step) * SLIDE_PX;
+		// Between editions of one record the content only fades: it's the
+		// same album, not a step along the collection.
+		const dx =
+			reduced || prev.id === record.id
+				? 0
+				: Math.sign(record.index - prev.index) * SLIDE_PX;
 		for (const el of panel.querySelectorAll<HTMLElement>(
 			"[data-panel-slide], [data-panel-slide-items] > *",
 		)) {
