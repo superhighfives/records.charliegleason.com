@@ -177,11 +177,17 @@ function easeInOutCubic(t: number): number {
 const SPOT_LIGHT = 3;
 /**
  * Light mode is a daylit gallery rather than a dark room: a white wall, soft
- * daylight from the upper left so every record casts a gentle shadow, and
- * only a faint highlight following the cursor (a torch makes no sense in a
- * lit room).
+ * daylight from straight over the middle of the view so every record casts a
+ * gentle shadow outward, away from the middle, and only a faint highlight
+ * following the cursor (a torch makes no sense in a lit room).
  */
 const DAYLIGHT = 1.2;
+/**
+ * How high over the wall the daylight hangs. Lower spreads the shadows
+ * further out toward the screen's edges; it's a point, so a record's shadow
+ * falls away from the middle by its distance from it over this.
+ */
+const DAYLIGHT_Z = 7;
 /** The page's side padding (`sm:px-6`), for matching the grid's columns. */
 const PAGE_PAD_PX = 24;
 /**
@@ -699,7 +705,7 @@ function Wall({
 	// spotlight can't follow a pointer.
 	const ambientBase = (theme.dark ? 0.6 : 1) + (isTouch ? 0.35 : 0);
 	const hemiBase = theme.dark ? 0.4 : 0.45;
-	const sun = useRef<THREE.DirectionalLight>(null);
+	const sun = useRef<THREE.SpotLight>(null);
 	/** Velocities for the `smoothDamp` springs. */
 	const springs = useRef<Record<string, number>>({});
 	/** 0 → 1 as a record is selected: house lights down, spotlight on it. */
@@ -1079,19 +1085,16 @@ function Wall({
 			spot.current.shadow.bias = -0.0004;
 		}
 	}, []);
-	// The daylight's shadow camera covers the view (plus margin for the
-	// curve and the panel pan), re-fitted when the view size changes.
+	// The daylight's cone (and so its shadow camera) covers the view, plus
+	// margin for the curve and the panel pan, re-fitted when the view size
+	// changes.
 	useEffect(() => {
 		const d = sun.current;
 		if (!d) return;
-		const cam = d.shadow.camera;
-		cam.left = -viewWidth * 0.75;
-		cam.right = viewWidth * 0.75;
-		cam.top = viewHeight * 0.75;
-		cam.bottom = -viewHeight * 0.75;
-		cam.near = 1;
-		cam.far = 30;
-		cam.updateProjectionMatrix();
+		const reach = Math.hypot(viewWidth, viewHeight) * 0.75;
+		d.angle = Math.min(Math.PI / 2 - 0.01, Math.atan(reach / DAYLIGHT_Z));
+		d.shadow.camera.near = 1;
+		d.shadow.camera.far = DAYLIGHT_Z + 4;
 		d.shadow.mapSize.set(2048, 2048);
 		d.shadow.bias = -0.0006;
 		d.shadow.radius = 4;
@@ -1478,7 +1481,7 @@ function Wall({
 		}
 		if (sun.current && !theme.dark) {
 			const d = sun.current;
-			d.position.set(camX - 2.5, camY + 4, 9);
+			d.position.set(camX, camY, DAYLIGHT_Z);
 			d.target.position.set(camX, camY, 0);
 			d.target.updateMatrixWorld();
 			d.intensity = DAYLIGHT * (1 - down * 0.45);
@@ -1826,13 +1829,17 @@ function Wall({
 
 	return (
 		<>
-			{/* Daylight (light mode only): from the upper left, so records cast
-			    soft shadows down and to the right onto the wall. It follows the
-			    camera; see the frame loop. */}
-			<directionalLight
+			{/* Daylight (light mode only): straight over the middle of the view,
+			    so records cast soft shadows outward onto the wall, away from the
+			    middle. A spot with no falloff (decay 0, no penumbra) rather than
+			    a directional light, whose shadows all fall the same way. It
+			    follows the camera; see the frame loop. */}
+			<spotLight
 				ref={sun}
 				color="#fffdf9"
 				intensity={theme.dark ? 0 : DAYLIGHT}
+				decay={0}
+				penumbra={0}
 				castShadow={!theme.dark && !isTouch}
 			/>
 			{/* Touch gets more fill light: its spotlight can't follow a pointer, so it

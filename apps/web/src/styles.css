@@ -1146,7 +1146,9 @@ a {
   height: 1.25rem;
   translate: -50% -50%;
   border: 1.5px solid #fff;
-  border-radius: 9999px;
+  /* Half its size, not 9999px, so a morph to a control's corners eases
+     them in rather than snapping them square (see `morphFor`). */
+  border-radius: 50%;
   background-color: transparent;
   transition:
     width 350ms var(--bounce),

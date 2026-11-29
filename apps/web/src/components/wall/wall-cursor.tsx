@@ -113,8 +113,9 @@ const SETTLE_MS = 500;
  * The cursor as part of a control: the control's own shape, just inside its
  * outline if it has one (a filter chip's pill), or just around it if not
  * (the logo, a text link) — round, unless it has corners of its own. Round
- * stays the dot's own (huge) radius, so morphing to it never passes
- * through a corner.
+ * is half the shape's short side, not a huge radius: a radius only shows
+ * once it's under that, so easing one down from 9999px held the ring round
+ * for the whole morph, then snapped its corners square at the very end.
  */
 function morphFor(el: Element): Morph | null {
 	const r = el.getBoundingClientRect();
@@ -137,7 +138,7 @@ function morphFor(el: Element): Morph | null {
 		y: r.top + r.height / 2,
 		w,
 		h,
-		r: round ? 9999 : Math.max(2, own + pad),
+		r: round ? Math.min(w, h) / 2 : Math.max(2, own + pad),
 	};
 }
 
