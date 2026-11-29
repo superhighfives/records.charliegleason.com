@@ -434,6 +434,8 @@ export function RecordPanel({
 	onPrev,
 	onNext,
 	paging,
+	edition: editionProp,
+	onEdition,
 	admin = false,
 }: {
 	record: PanelRecord;
@@ -445,6 +447,14 @@ export function RecordPanel({
 	 * admin drawer), only left/right page, so up/down still scroll the panel.
 	 */
 	paging?: "horizontal" | "vertical";
+	/**
+	 * Which of the record's editions is showing — its own copy (0) first —
+	 * when the caller tracks it, so it can ease the panel between editions
+	 * as it does between records (see `useRecordPanelSwap`). Otherwise the
+	 * panel keeps it, starting afresh on every record.
+	 */
+	edition?: number;
+	onEdition?: (index: number) => void;
 	/** Admin drawer: surface the private valuation + pinned-release status. */
 	admin?: boolean;
 }) {
@@ -453,20 +463,16 @@ export function RecordPanel({
 	// to another record remounts this component with a fresh state.
 	const [copied, setCopied] = useState<"catno" | "link" | null>(null);
 
-	// Which of the record's editions is showing — its own copy (0) first. Like
-	// `copied`, starts afresh on every record. Everything about the copy in
-	// hand (its cover, vinyl, size, pressing) follows the one picked; the link
-	// stays the record's own.
+	// Everything about the copy in hand (its cover, vinyl, size, pressing)
+	// follows the edition picked; the link stays the record's own.
 	const editions: PanelEdition[] = [record, ...(record.editions ?? [])];
-	const [editionIndex, setEditionIndex] = useState(0);
+	const [ownEdition, setOwnEdition] = useState(0);
+	const editionIndex = editionProp ?? ownEdition;
 	const edition = editions[editionIndex] ?? record;
-	// Set once a different edition's been picked, so its cover comes forward
-	// off the stack — but not when the panel first opens.
-	const [swapped, setSwapped] = useState(false);
 	const pickEdition = (i: number) => {
 		if (i === editionIndex) return;
-		setEditionIndex(i);
-		setSwapped(true);
+		setOwnEdition(i);
+		onEdition?.(i);
 	};
 	// The other editions' covers, ready before they're picked.
 	const editionCovers = editions
@@ -811,13 +817,12 @@ export function RecordPanel({
 							discCount={edition.discCount}
 						/>
 						<CoverZoom
-							// A picked edition's cover comes forward off the stack.
 							key={edition.id}
 							coverKey={cover}
 							seed={edition.id}
 							onOpenChange={setZoomOpen}
 							onReveal={() => setCoverReady(true)}
-							className={cn("relative size-full", swapped && "edition-front")}
+							className="relative size-full"
 						/>
 					</div>
 				</div>

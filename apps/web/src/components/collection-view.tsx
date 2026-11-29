@@ -219,8 +219,14 @@ export function CollectionView({
 	};
 	// Paging with the panel open eases it to the new record's height and
 	// slides the new one in (see `useRecordPanelSwap`).
+	// The open record's edition (its own copy, 0, first), kept here so the
+	// swap eases between editions too. Back to its own copy on every record.
+	const [edition, setEdition] = useState({ id: selectedId, index: 0 });
+	const editionIndex = edition.id === selectedId ? edition.index : 0;
 	useRecordPanelSwap(
-		selected ? { id: selected.id, index: selectedIndex } : null,
+		selected
+			? { id: selected.id, index: selectedIndex, edition: editionIndex }
+			: null,
 	);
 	// The covers either side of the open record, decoded ahead, so paging
 	// shows the next one's cover on its first frame (see `preloadImage`).
@@ -431,6 +437,11 @@ export function CollectionView({
 								paging={wallMode ? "horizontal" : "vertical"}
 								onPrev={() => pageBy(-1)}
 								onNext={() => pageBy(1)}
+								// Still the record's while the panel slides shut.
+								edition={edition.id === shown.record.id ? edition.index : 0}
+								onEdition={(index) =>
+									setEdition({ id: shown.record.id, index })
+								}
 							/>
 						</>
 					)}

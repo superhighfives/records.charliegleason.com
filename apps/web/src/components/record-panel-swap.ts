@@ -16,7 +16,8 @@ const findPanel = () =>
 	document.querySelector<HTMLElement>('[data-slot="sheet-content"]');
 
 /**
- * Moving from one record to another with the panel open: the panel eases
+ * Moving from one record (or one of a record's editions) to another with the
+ * panel open: the panel eases
  * from the old record's height to the new one's; its text and cover fade
  * and slide in from the side they're coming from (the next record from the
  * right, the previous from the left); and the header's colours blend from
@@ -33,9 +34,11 @@ const findPanel = () =>
  * got to.
  */
 export function useRecordPanelSwap(
-	record: { id: number; index: number } | null,
+	record: { id: number; index: number; edition: number } | null,
 ) {
-	const last = useRef<{ id: number; index: number } | null>(null);
+	const last = useRef<{ id: number; index: number; edition: number } | null>(
+		null,
+	);
 	/** The panel's settled height, kept current while it's open. */
 	const height = useRef(0);
 	const morph = useRef<Animation | null>(null);
@@ -90,12 +93,18 @@ export function useRecordPanelSwap(
 		};
 	}, [open]);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: runs per record
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs per record and edition
 	useLayoutEffect(() => {
 		const prev = last.current;
 		last.current = record;
 		const panel = findPanel();
-		if (!panel || !record || !prev || prev.id === record.id) return;
+		if (
+			!panel ||
+			!record ||
+			!prev ||
+			(prev.id === record.id && prev.edition === record.edition)
+		)
+			return;
 
 		// Mid-swap, the panel's box is the animated height: start from there.
 		const running = morph.current?.playState === "running";
@@ -145,7 +154,13 @@ export function useRecordPanelSwap(
 		}
 		meshArrived(panel, m);
 
-		const dx = reduced ? 0 : Math.sign(record.index - prev.index) * SLIDE_PX;
+		// Between editions, the next one comes in from the right as the next
+		// record does.
+		const step =
+			prev.id === record.id
+				? record.edition - prev.edition
+				: record.index - prev.index;
+		const dx = reduced ? 0 : Math.sign(step) * SLIDE_PX;
 		for (const el of panel.querySelectorAll<HTMLElement>(
 			"[data-panel-slide], [data-panel-slide-items] > *",
 		)) {
@@ -159,7 +174,7 @@ export function useRecordPanelSwap(
 				{ duration: CONTENT_MS, easing: EASE },
 			);
 		}
-	}, [record?.id]);
+	}, [record?.id, record?.edition]);
 }
 
 /**

@@ -227,8 +227,8 @@ const ARROW_DIRECTIONS: Record<string, readonly [number, number]> = {
 };
 
 /** How far each edition stacked behind a record peeks past the one in front. */
-const STACK_STEP_X = 0.035;
-const STACK_STEP_Y = 0.045;
+const STACK_STEP_X = 0.03;
+const STACK_STEP_Y = 0.035;
 
 const SIZE_SCALE: Record<string, number> = {
 	'12"': 1,
@@ -414,6 +414,8 @@ type Shared = {
 	grooves: THREE.Texture;
 	vinyl: THREE.Texture;
 	slipGeometry: THREE.PlaneGeometry;
+	/** A card the cover's size, for the editions stacked behind it. */
+	stackGeometry: THREE.PlaneGeometry;
 	slip: THREE.MeshStandardMaterial;
 };
 
@@ -595,6 +597,7 @@ function Wall({
 			grooves: makeGrooveTexture(),
 			vinyl: makeVinylTexture(),
 			slipGeometry: new THREE.PlaneGeometry(SLIP_W, SLIP_H),
+			stackGeometry: new THREE.PlaneGeometry(TILE, TILE),
 			// The brand yellow the DOM grid's notes dot used, as paper.
 			slip: new THREE.MeshStandardMaterial({
 				color: "#eab308",
@@ -2012,29 +2015,27 @@ const Tile = memo(function Tile({
 	}, [slipMaterial, record.notes, record.id]);
 	const scale = SIZE_SCALE[record.size ?? ""] ?? 1;
 	const stack = useRef<THREE.Group>(null);
-	// A record's other editions (at most two) stand behind its cover as plain
-	// sleeves, each its own size — a 12" behind a 7" single shows as one —
-	// with its top right corner peeking out a little further up and right
-	// than the one in front, and turned a touch. Just behind the disc, so it
-	// still slides out between them.
+	// A record's other editions (at most two) stand behind its cover as
+	// plain cards the cover's size, each peeking out a little further up and
+	// right than the one in front, and turned a touch. Flat, and casting no
+	// shadow of their own: as thin boxes their sides shimmered into dashes,
+	// and their shadows stepped. Just behind the disc, so it still slides
+	// out between them.
 	const backs = useMemo(
 		() =>
 			record.editions.slice(0, 2).map((edition, i) => {
 				const depth = i + 1;
-				const size = (SIZE_SCALE[edition.size ?? ""] ?? 1) / scale;
-				const corner = (TILE - TILE * size) / 2;
 				return {
 					key: edition.id,
-					size,
 					position: [
-						corner + depth * STACK_STEP_X,
-						corner + depth * STACK_STEP_Y,
-						-SLEEVE_DEPTH * (1 + depth * 0.75),
+						depth * STACK_STEP_X,
+						depth * STACK_STEP_Y,
+						-SLEEVE_DEPTH * (1 + depth * 0.6),
 					] as const,
-					tilt: (depth % 2 ? -1 : 1) * 0.025 * depth,
+					tilt: (depth % 2 ? -1 : 1) * 0.02,
 				};
 			}),
-		[record.editions, scale],
+		[record.editions],
 	);
 	// Each slip is tucked in somewhere of its own along the sleeve's top
 	// edge, at a slight lean of its own — seeded by the record, so it's the
@@ -2141,13 +2142,10 @@ const Tile = memo(function Tile({
 					{backs.map((back) => (
 						<mesh
 							key={back.key}
-							geometry={shared.sleeveGeometry}
+							geometry={shared.stackGeometry}
 							material={shared.edge}
 							position={back.position}
 							rotation={[0, 0, back.tilt]}
-							// Thinner than the cover's sleeve, to fit behind the disc.
-							scale={[back.size, back.size, 0.5]}
-							castShadow
 						/>
 					))}
 				</group>
