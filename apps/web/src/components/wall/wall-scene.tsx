@@ -26,9 +26,10 @@ import {
 	hasNotes,
 	TILE_MIN_PX,
 } from "#/components/wall/tiles";
-import { displayCoverKey } from "#/lib/cover";
+import { displayCoverKey, photoUrl } from "#/lib/cover";
 import type { PublicRecord } from "#/lib/records";
 import {
+	copyCoverLook,
 	makeCoverMaterial,
 	setCoverDesaturate,
 	setCoverFade,
@@ -232,6 +233,29 @@ const ARROW_DIRECTIONS: Record<string, readonly [number, number]> = {
 	ArrowDown: [0, 1],
 };
 
+/**
+ * The covers of the editions stacked behind records, by photo key. Only a
+ * handful of records have other editions, so these load once and stay,
+ * rather than going through the wall's texture stream.
+ */
+const editionCovers = new Map<string, Promise<THREE.Texture>>();
+function editionCoverTexture(key: string): Promise<THREE.Texture> {
+	let texture = editionCovers.get(key);
+	if (!texture) {
+		// The size the wall's own covers load at, so it's a cache hit.
+		texture = new THREE.TextureLoader()
+			.loadAsync(photoUrl(key, 500))
+			.then((t) => {
+				t.colorSpace = THREE.SRGBColorSpace;
+				return t;
+			});
+		// A failed load can be tried again by the next record to want it.
+		texture.catch(() => editionCovers.delete(key));
+		editionCovers.set(key, texture);
+	}
+	return texture;
+}
+
 /** How far each edition stacked behind a record peeks past the one in front. */
 const STACK_STEP_X = 0.03;
 const STACK_STEP_Y = 0.035;
@@ -386,8 +410,10 @@ type TileHandle = StreamTarget & {
 	disc: THREE.Mesh;
 	/** The tucked-in note slip, for records with notes. */
 	slip: THREE.Mesh | null;
-	/** Plain sleeves behind the cover, for a record with other editions. */
+	/** The other editions' sleeves behind the cover, if it has any. */
 	stack: THREE.Group | null;
+	/** Their covers, kept looking as the record's own does. */
+	stackCovers: THREE.MeshStandardMaterial[];
 	scale: number;
 };
 
@@ -1540,6 +1566,7 @@ function Wall({
 				const out = THREE.MathUtils.smoothstep(poured, 0.85, 1);
 				h.stack.visible = out > 0.001;
 				h.stack.scale.setScalar(Math.max(out, 0.001));
+				for (const m of h.stackCovers) copyCoverLook(h.cover, m);
 			}
 			// The vinyl waits for the cover to be whole before sliding out.
 			const discOut = l * THREE.MathUtils.smoothstep(poured, 0.85, 1);
@@ -2022,18 +2049,32 @@ const Tile = memo(function Tile({
 	}, [slipMaterial, record.notes, record.id]);
 	const scale = SIZE_SCALE[record.size ?? ""] ?? 1;
 	const stack = useRef<THREE.Group>(null);
-	// A record's other editions (at most two) stand behind its cover as
-	// plain cards the cover's size, each peeking out a little further up and
-	// right than the one in front, and turned a touch. Flat, and casting no
-	// shadow of their own: as thin boxes their sides shimmered into dashes,
-	// and their shadows stepped. Just behind the disc, so it still slides
-	// out between them.
+	// A record's other editions (at most two) stand behind its cover in
+	// their own sleeves, each peeking out a little further up and right than
+	// the one in front, and turned a touch — cards the cover's size rather
+	// than thin boxes, whose sides shimmered into dashes. They cast no shadow
+	// of their own (it stepped), and sit just behind the disc, so it still
+	// slides out between them.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: placeholder is read once at creation
 	const backs = useMemo(
 		() =>
 			record.editions.slice(0, 2).map((edition, i) => {
 				const depth = i + 1;
+				const key = displayCoverKey(edition);
+				// The theme's placeholder colour until its photo arrives.
+				const material = makeCoverMaterial(placeholder);
+				if (key)
+					editionCoverTexture(key).then(
+						(texture) => {
+							material.map = texture;
+							material.color.set("#ffffff");
+							material.needsUpdate = true;
+						},
+						() => {},
+					);
 				return {
 					key: edition.id,
+					material,
 					position: [
 						depth * STACK_STEP_X,
 						depth * STACK_STEP_Y,
@@ -2043,6 +2084,12 @@ const Tile = memo(function Tile({
 				};
 			}),
 		[record.editions],
+	);
+	useEffect(
+		() => () => {
+			for (const back of backs) back.material.dispose();
+		},
+		[backs],
 	);
 	// Each slip is tucked in somewhere of its own along the sleeve's top
 	// edge, at a slight lean of its own — seeded by the record, so it's the
@@ -2120,12 +2167,22 @@ const Tile = memo(function Tile({
 			disc: disc.current,
 			slip: slip.current,
 			stack: stack.current,
+			stackCovers: backs.map((back) => back.material),
 			cover,
 			discMaterial,
 			scale,
 		});
 		return () => register(index, instanceKey, null);
-	}, [index, instanceKey, record.id, register, cover, discMaterial, scale]);
+	}, [
+		index,
+		instanceKey,
+		record.id,
+		register,
+		cover,
+		discMaterial,
+		scale,
+		backs,
+	]);
 
 	return (
 		<group ref={group}>
@@ -2150,7 +2207,7 @@ const Tile = memo(function Tile({
 						<mesh
 							key={back.key}
 							geometry={shared.stackGeometry}
-							material={shared.edge}
+							material={back.material}
 							position={back.position}
 							rotation={[0, 0, back.tilt]}
 						/>

@@ -112,3 +112,19 @@ export function setCoverDesaturate(
 	const u = uniformsOf(material);
 	if (u) u.uDesaturate.value = amount;
 }
+
+/**
+ * Make `to` look as `from` does right now — its fade, self-light and black
+ * and white — so a record's stacked editions keep in step with its cover.
+ */
+export function copyCoverLook(
+	from: THREE.MeshStandardMaterial,
+	to: THREE.MeshStandardMaterial,
+) {
+	const a = uniformsOf(from);
+	const b = uniformsOf(to);
+	if (!a || !b) return;
+	b.uFade.value = a.uFade.value;
+	b.uSelfLight.value = a.uSelfLight.value;
+	b.uDesaturate.value = a.uDesaturate.value;
+}
