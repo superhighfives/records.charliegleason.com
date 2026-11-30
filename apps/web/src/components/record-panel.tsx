@@ -304,8 +304,11 @@ function EditionPicker({
 
 /**
  * The other editions' sleeves, stacked behind the header's cover and
- * peeking out above it. Each brings its edition to the front when clicked.
- * At most two: past that, the stack would only reach further up the header.
+ * peeking out above it, the nearest two showing. Each brings its edition to
+ * the front when clicked. Every edition has a sleeve here, the one showing
+ * tucked exactly under the cover, so picking one glides the sleeves between
+ * places — the picked one under the cover, the last one back out — rather
+ * than popping them in and out.
  */
 function EditionStack({
 	editions,
@@ -316,38 +319,43 @@ function EditionStack({
 	index: number;
 	onPick: (index: number) => void;
 }) {
-	// The editions after the one showing, wrapping round, nearest first.
-	const behind = editions
-		.map((_, i) => (index + 1 + i) % editions.length)
-		.filter((i) => i !== index)
-		.slice(0, 2);
+	// Each edition's place: 0 under the cover, then the ones after it,
+	// wrapping round, nearest first.
+	const depthOf = (i: number) =>
+		(i - index + editions.length) % editions.length;
 	return (
 		<>
-			{[...behind].reverse().map((i) => {
-				const depth = behind.indexOf(i) + 1;
-				const cover = displayCoverKey(editions[i]);
-				return (
-					<button
-						key={editions[i].id}
-						type="button"
-						onClick={() => onPick(i)}
-						aria-label={`Show edition ${i + 1}: ${editionLabel(editions[i])}`}
-						data-depth={depth}
-						className="edition-sleeve absolute inset-0 drop-shadow-lg"
-					>
-						{cover ? (
-							<img
-								src={photoUrl(cover, 500)}
-								alt=""
-								className="size-full object-cover"
-								style={{ clipPath: sleeveEdgeClipPath(editions[i].id) }}
-							/>
-						) : (
-							<SleevePlaceholder />
-						)}
-					</button>
-				);
-			})}
+			{editions
+				.map((edition, i) => ({ edition, i, depth: depthOf(i) }))
+				// Furthest first, so nearer sleeves paint over them.
+				.sort((a, b) => b.depth - a.depth)
+				.map(({ edition, i, depth }) => {
+					const cover = displayCoverKey(edition);
+					const hidden = depth === 0 || depth > 2;
+					return (
+						<button
+							key={edition.id}
+							type="button"
+							onClick={() => onPick(i)}
+							aria-label={`Show edition ${i + 1}: ${editionLabel(edition)}`}
+							aria-hidden={hidden || undefined}
+							tabIndex={hidden ? -1 : undefined}
+							data-depth={Math.min(depth, 3)}
+							className="edition-sleeve absolute inset-0 drop-shadow-lg"
+						>
+							{cover ? (
+								<img
+									src={photoUrl(cover, 500)}
+									alt=""
+									className="size-full object-cover"
+									style={{ clipPath: sleeveEdgeClipPath(edition.id) }}
+								/>
+							) : (
+								<SleevePlaceholder />
+							)}
+						</button>
+					);
+				})}
 		</>
 	);
 }
@@ -469,6 +477,11 @@ export function RecordPanel({
 	const [ownEdition, setOwnEdition] = useState(0);
 	const editionIndex = editionProp ?? ownEdition;
 	const edition = editions[editionIndex] ?? record;
+	// Whether the edition has changed since the panel opened on this record,
+	// so its cover fades in — but not on the panel's own first open.
+	const [openedOn] = useState(editionIndex);
+	const [swapped, setSwapped] = useState(false);
+	if (!swapped && editionIndex !== openedOn) setSwapped(true);
 	const pickEdition = (i: number) => {
 		if (i === editionIndex) return;
 		setOwnEdition(i);
@@ -735,7 +748,10 @@ export function RecordPanel({
 								)}
 							</button>
 						</SheetTitle>
-						<SheetDescription className="font-serif text-pretty">
+						<SheetDescription
+							data-edition-fade=""
+							className="font-serif text-pretty"
+						>
 							{record.artist}
 							{edition.year ? ` · ${edition.year}` : ""}
 						</SheetDescription>
@@ -748,7 +764,7 @@ export function RecordPanel({
 						{(discogsHref || editions.length > 1) && (
 							<div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
 								{discogsHref && (
-									<div className="space-y-0.5">
+									<div data-edition-fade="" className="space-y-0.5">
 										<p className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
 											Discogs
 										</p>
@@ -778,6 +794,9 @@ export function RecordPanel({
 					    slide-out). */}
 					<div
 						data-panel-slide=""
+						// Between editions the cover cross-fades itself (below), so
+						// the panel's fade leaves it be.
+						data-panel-cover=""
 						className="absolute right-8 -bottom-8 z-10 aspect-square w-44"
 					>
 						{editions.length > 1 && (
@@ -822,7 +841,9 @@ export function RecordPanel({
 							seed={edition.id}
 							onOpenChange={setZoomOpen}
 							onReveal={() => setCoverReady(true)}
-							className="relative size-full"
+							// A picked edition's cover fades in over the last one's
+							// sleeve, which waits under it before gliding back out.
+							className={cn("relative size-full", swapped && "edition-in")}
 						/>
 					</div>
 				</div>

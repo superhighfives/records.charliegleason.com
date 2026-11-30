@@ -160,8 +160,14 @@ export function useRecordPanelSwap(
 			reduced || prev.id === record.id
 				? 0
 				: Math.sign(record.index - prev.index) * SLIDE_PX;
+		// Between editions, only what changes fades: not the title, the
+		// editions picker that was just clicked, or the cover, which
+		// cross-fades itself (record-panel.tsx).
+		const sameRecord = prev.id === record.id;
 		for (const el of panel.querySelectorAll<HTMLElement>(
-			"[data-panel-slide], [data-panel-slide-items] > *",
+			sameRecord
+				? "[data-edition-fade], [data-panel-slide-items] > *"
+				: "[data-panel-slide], [data-panel-slide-items] > *",
 		)) {
 			el.animate(
 				// From partly there, not from nothing: paging quickly, a fade

@@ -259,6 +259,8 @@ function editionCoverTexture(key: string): Promise<THREE.Texture> {
 /** How far each edition stacked behind a record peeks past the one in front. */
 const STACK_STEP_X = 0.03;
 const STACK_STEP_Y = 0.035;
+/** How far a smaller edition behind a record shows over its top. */
+const STACK_PEEK = 0.12;
 
 const SIZE_SCALE: Record<string, number> = {
 	'12"': 1,
@@ -2050,41 +2052,58 @@ const Tile = memo(function Tile({
 	const scale = SIZE_SCALE[record.size ?? ""] ?? 1;
 	const stack = useRef<THREE.Group>(null);
 	// A record's other editions (at most two) stand behind its cover in
-	// their own sleeves, each peeking out a little further up and right than
-	// the one in front, and turned a touch — cards the cover's size rather
-	// than thin boxes, whose sides shimmered into dashes. They cast no shadow
-	// of their own (it stepped), and sit just behind the disc, so it still
-	// slides out between them.
+	// their own sleeves, each its own size, like records leaning in a crate:
+	// on the front one's bottom edge, a little further right and up each
+	// time, and turned a touch. One bigger than the front rises above and
+	// beside it (a 12" behind a 7" single); one smaller is lifted until its
+	// top shows over the front's. Cards rather than thin boxes, whose sides
+	// shimmered into dashes; no shadows of their own (they stepped); just
+	// behind the disc, so it still slides out between them. Then the whole
+	// pile is centred on the record's place, so it fits its cell.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: placeholder is read once at creation
-	const backs = useMemo(
-		() =>
-			record.editions.slice(0, 2).map((edition, i) => {
-				const depth = i + 1;
-				const key = displayCoverKey(edition);
-				// The theme's placeholder colour until its photo arrives.
-				const material = makeCoverMaterial(placeholder);
-				if (key)
-					editionCoverTexture(key).then(
-						(texture) => {
-							material.map = texture;
-							material.color.set("#ffffff");
-							material.needsUpdate = true;
-						},
-						() => {},
-					);
-				return {
-					key: edition.id,
-					material,
-					position: [
-						depth * STACK_STEP_X,
-						depth * STACK_STEP_Y,
-						-SLEEVE_DEPTH * (1 + depth * 0.6),
-					] as const,
-					tilt: (depth % 2 ? -1 : 1) * 0.02,
-				};
-			}),
-		[record.editions],
-	);
+	const { backs, centre } = useMemo(() => {
+		const half = TILE / 2;
+		let right = half;
+		let top = half;
+		const backs = record.editions.slice(0, 2).map((edition, i) => {
+			const depth = i + 1;
+			const size = (SIZE_SCALE[edition.size ?? ""] ?? 1) / scale;
+			const left = -half + depth * STACK_STEP_X;
+			const bottom = Math.max(
+				-half + depth * STACK_STEP_Y,
+				half + depth * STACK_PEEK - TILE * size,
+			);
+			right = Math.max(right, left + TILE * size);
+			top = Math.max(top, bottom + TILE * size);
+			const key = displayCoverKey(edition);
+			// The theme's placeholder colour until its photo arrives.
+			const material = makeCoverMaterial(placeholder);
+			if (key)
+				editionCoverTexture(key).then(
+					(texture) => {
+						material.map = texture;
+						material.color.set("#ffffff");
+						material.needsUpdate = true;
+					},
+					() => {},
+				);
+			return {
+				key: edition.id,
+				material,
+				size,
+				position: [
+					left + (TILE * size) / 2,
+					bottom + (TILE * size) / 2,
+					-SLEEVE_DEPTH * (1 + depth * 0.6),
+				] as const,
+				tilt: (depth % 2 ? -1 : 1) * 0.015,
+			};
+		});
+		return {
+			backs,
+			centre: [-(right - half) / 2, -(top - half) / 2, 0] as const,
+		};
+	}, [record.editions, scale]);
 	useEffect(
 		() => () => {
 			for (const back of backs) back.material.dispose();
@@ -2187,45 +2206,49 @@ const Tile = memo(function Tile({
 	return (
 		<group ref={group}>
 			{caption && <TileCaption text={caption} group={group} />}
-			<mesh
-				ref={disc}
-				geometry={shared.discGeometry}
-				material={discMaterial}
-				position={[0, 0, -SLEEVE_DEPTH]}
-				visible={false}
-				castShadow
-			/>
-			<mesh
-				ref={sleeve}
-				geometry={shared.sleeveGeometry}
-				material={materials}
-				castShadow
-			/>
-			{backs.length > 0 && (
-				<group ref={stack} visible={false}>
-					{backs.map((back) => (
-						<mesh
-							key={back.key}
-							geometry={shared.stackGeometry}
-							material={back.material}
-							position={back.position}
-							rotation={[0, 0, back.tilt]}
-						/>
-					))}
-				</group>
-			)}
-			{withNotes && (
-				// Tucked into the sleeve's open top (centred in its thickness, so
-				// the front and back hide what's inside) and a little askew.
+			{/* Offset by the stack of editions, if any, so the pile is centred. */}
+			<group position={centre}>
 				<mesh
-					ref={slip}
-					geometry={shared.slipGeometry}
-					material={slipMaterial ?? shared.slip}
-					position={[slipX, TILE / 2 + SLIP_PEEK - SLIP_H / 2, 0]}
-					rotation={[0, 0, slipTilt]}
+					ref={disc}
+					geometry={shared.discGeometry}
+					material={discMaterial}
+					position={[0, 0, -SLEEVE_DEPTH]}
+					visible={false}
 					castShadow
 				/>
-			)}
+				<mesh
+					ref={sleeve}
+					geometry={shared.sleeveGeometry}
+					material={materials}
+					castShadow
+				/>
+				{backs.length > 0 && (
+					<group ref={stack} visible={false}>
+						{backs.map((back) => (
+							<mesh
+								key={back.key}
+								geometry={shared.stackGeometry}
+								material={back.material}
+								position={back.position}
+								rotation={[0, 0, back.tilt]}
+								scale={[back.size, back.size, 1]}
+							/>
+						))}
+					</group>
+				)}
+				{withNotes && (
+					// Tucked into the sleeve's open top (centred in its thickness, so
+					// the front and back hide what's inside) and a little askew.
+					<mesh
+						ref={slip}
+						geometry={shared.slipGeometry}
+						material={slipMaterial ?? shared.slip}
+						position={[slipX, TILE / 2 + SLIP_PEEK - SLIP_H / 2, 0]}
+						rotation={[0, 0, slipTilt]}
+						castShadow
+					/>
+				)}
+			</group>
 		</group>
 	);
 });
