@@ -34,7 +34,11 @@ import { DEFAULT_COLOR_NAME } from "#/lib/colors";
 import { displayCoverKey, photoUrl } from "#/lib/cover";
 import { loadCoverColors } from "#/lib/cover-colors";
 import type { PublicRecord } from "#/lib/records";
-import { recordPath } from "#/lib/records-path";
+import {
+	type RecordSlugs,
+	recordHref,
+	recordPermalink,
+} from "#/lib/records-path";
 import { sleeveEdgeClipPath } from "#/lib/sleeve-edge";
 import { cn } from "#/lib/utils";
 import { effectiveValue, formatMoney, parseValueBreakdown } from "#/lib/value";
@@ -445,6 +449,8 @@ export function RecordPanel({
 	edition: editionProp,
 	onEdition,
 	admin = false,
+	slugs,
+	layout = "wall",
 }: {
 	record: PanelRecord;
 	onPrev: () => void;
@@ -465,6 +471,14 @@ export function RecordPanel({
 	onEdition?: (index: number) => void;
 	/** Admin drawer: surface the private valuation + pinned-release status. */
 	admin?: boolean;
+	/**
+	 * The record's public path, and the layout it's open in: the copied link
+	 * is its canonical `/<artist>/<title>`, and the artist's name links to
+	 * their page. Unset (the admin drawer), the link is the id-led permalink
+	 * and the name is plain text.
+	 */
+	slugs?: RecordSlugs;
+	layout?: "wall" | "table";
 }) {
 	// Which value was last copied, so the right button shows its confirmation tick.
 	// Resets on its own; the panel is keyed by record id at the call site, so paging
@@ -533,9 +547,12 @@ export function RecordPanel({
 	};
 
 	// A shareable, absolute deep link to this record's page (the canonical
-	// `/records/<id>-<slug>` path). Built at click time so it works off any host.
+	// `/<artist>/<title>` path). Built at click time so it works off any host.
 	const copyLink = () =>
-		copy(`${window.location.origin}${recordPath(record)}`, "link");
+		copy(
+			`${window.location.origin}${slugs ? recordHref(slugs) : recordPermalink(record)}`,
+			"link",
+		);
 
 	// Prefer the specific release when we have one, otherwise fall back to the
 	// master (the album as a work). Public records carry at least one of the two
@@ -752,7 +769,18 @@ export function RecordPanel({
 							data-edition-fade=""
 							className="font-serif text-pretty"
 						>
-							{record.artist}
+							{slugs ? (
+								<Link
+									{...(layout === "table"
+										? { to: "/table/$artist", params: { artist: slugs.artist } }
+										: { to: "/$artist", params: { artist: slugs.artist } })}
+									className="underline decoration-current/30 underline-offset-4 transition-colors hover:text-foreground hover:decoration-current"
+								>
+									{record.artist}
+								</Link>
+							) : (
+								record.artist
+							)}
 							{edition.year ? ` · ${edition.year}` : ""}
 						</SheetDescription>
 						{admin && record.discogsId && (

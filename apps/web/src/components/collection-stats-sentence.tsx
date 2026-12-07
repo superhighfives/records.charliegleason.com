@@ -20,9 +20,16 @@ function S({ children }: { children: ReactNode }) {
  */
 export function CollectionStatsSentence({
 	records,
+	artist = null,
 	intro = false,
 }: {
 	records: StatsRecord[];
+	/**
+	 * On an artist's page, their name: every record's theirs, so the sentence
+	 * doesn't name them again ("the oldest is X, from…", no "turns up more
+	 * than anyone").
+	 */
+	artist?: string | null;
 	/**
 	 * Following the hero rather than closing the page (the wall): "Among
 	 * them, the oldest is…" instead of "Well, that was all three hundred…".
@@ -36,8 +43,14 @@ export function CollectionStatsSentence({
 	if (stats.oldest) {
 		clauses.push(
 			<>
-				the oldest is <S>{stats.oldest.title}</S> by{" "}
-				<S>{stats.oldest.artist}</S>, from <S>{stats.oldest.year}</S>
+				the oldest is <S>{stats.oldest.title}</S>
+				{artist ? null : (
+					<>
+						{" "}
+						by <S>{stats.oldest.artist}</S>
+					</>
+				)}
+				, from <S>{stats.oldest.year}</S>
 				{stats.newestYear && stats.newestYear !== stats.oldest.year ? (
 					<>
 						, and the newest is from <S>{stats.newestYear}</S>
@@ -92,7 +105,7 @@ export function CollectionStatsSentence({
 			</>,
 		);
 	}
-	if (stats.topArtist) {
+	if (stats.topArtist && !artist) {
 		clauses.push(
 			<>
 				<S>{stats.topArtist.name}</S> turns up more than anyone,{" "}
@@ -103,7 +116,9 @@ export function CollectionStatsSentence({
 	if (stats.withNotes > 0) {
 		clauses.push(
 			<>
-				<S>{words(stats.withNotes)}</S> come with notes, if you've got the time
+				<S>{words(stats.withNotes)}</S>{" "}
+				{stats.withNotes === 1 ? "comes" : "come"} with notes, if you've got the
+				time
 			</>,
 		);
 	}

@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { loadRecordRoute } from "#/lib/record-route";
+import { redirectLegacyRecord } from "#/lib/record-route";
 
 /**
- * A public record's page on the wall: `/records/<id>-<title-slug>` (see
- * `loadRecordRoute`). No component: the `_collection` layout reads the id
- * from the route params and opens the drawer over the shared collection.
+ * A record's permalink, `/records/<id>-<title-slug>` — the path every record
+ * had before they moved to `/<artist>/<title>`. Kept so shared links (and
+ * links in notes) keep working: it redirects to the canonical path.
  */
 export const Route = createFileRoute("/_collection/records/$id")({
 	loader: ({ context, params }) =>
-		loadRecordRoute(context.queryClient, params.id, "wall"),
+		redirectLegacyRecord(context.queryClient, params.id, "wall"),
 });

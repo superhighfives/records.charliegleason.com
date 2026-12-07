@@ -23,9 +23,11 @@ import { Route as AdminColorsRouteImport } from './routes/admin/colors'
 import { Route as AdminCaptureRouteImport } from './routes/admin/capture'
 import { Route as AdminActivityRouteImport } from './routes/admin/activity'
 import { Route as CollectionTableIndexRouteImport } from './routes/_collection/table.index'
+import { Route as CollectionArtistIndexRouteImport } from './routes/_collection/$artist.index'
 import { Route as GridRecordsIdRouteImport } from './routes/grid/records.$id'
 import { Route as ApiRecordsLiteRouteImport } from './routes/api/records.lite'
 import { Route as ApiPhotosSplatRouteImport } from './routes/api/photos.$'
+import { Route as ApiOgSplatRouteImport } from './routes/api/og.$'
 import { Route as ApiInboundDailyRecordRouteImport } from './routes/api/inbound.daily-record'
 import { Route as ApiDiscogsCoverIdRouteImport } from './routes/api/discogs-cover.$id'
 import { Route as ApiCronJobRouteImport } from './routes/api/cron.$job'
@@ -34,7 +36,10 @@ import { Route as ApiAdminBackupRouteImport } from './routes/api/admin/backup'
 import { Route as AdminRecordsNewRouteImport } from './routes/admin/records.new'
 import { Route as AdminRecordsIdRouteImport } from './routes/admin/records.$id'
 import { Route as CollectionRecordsIdRouteImport } from './routes/_collection/records.$id'
+import { Route as CollectionArtistRecordRouteImport } from './routes/_collection/$artist.$record'
+import { Route as CollectionTableArtistIndexRouteImport } from './routes/_collection/table.$artist.index'
 import { Route as CollectionTableRecordsIdRouteImport } from './routes/_collection/table.records.$id'
+import { Route as CollectionTableArtistRecordRouteImport } from './routes/_collection/table.$artist.$record'
 
 const R500Route = R500RouteImport.update({
   id: '/500',
@@ -105,6 +110,11 @@ const CollectionTableIndexRoute = CollectionTableIndexRouteImport.update({
   path: '/table/',
   getParentRoute: () => CollectionRouteRoute,
 } as any)
+const CollectionArtistIndexRoute = CollectionArtistIndexRouteImport.update({
+  id: '/$artist/',
+  path: '/$artist/',
+  getParentRoute: () => CollectionRouteRoute,
+} as any)
 const GridRecordsIdRoute = GridRecordsIdRouteImport.update({
   id: '/grid/records/$id',
   path: '/grid/records/$id',
@@ -118,6 +128,11 @@ const ApiRecordsLiteRoute = ApiRecordsLiteRouteImport.update({
 const ApiPhotosSplatRoute = ApiPhotosSplatRouteImport.update({
   id: '/api/photos/$',
   path: '/api/photos/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOgSplatRoute = ApiOgSplatRouteImport.update({
+  id: '/api/og/$',
+  path: '/api/og/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiInboundDailyRecordRoute = ApiInboundDailyRecordRouteImport.update({
@@ -160,10 +175,27 @@ const CollectionRecordsIdRoute = CollectionRecordsIdRouteImport.update({
   path: '/records/$id',
   getParentRoute: () => CollectionRouteRoute,
 } as any)
+const CollectionArtistRecordRoute = CollectionArtistRecordRouteImport.update({
+  id: '/$artist/$record',
+  path: '/$artist/$record',
+  getParentRoute: () => CollectionRouteRoute,
+} as any)
+const CollectionTableArtistIndexRoute =
+  CollectionTableArtistIndexRouteImport.update({
+    id: '/table/$artist/',
+    path: '/table/$artist/',
+    getParentRoute: () => CollectionRouteRoute,
+  } as any)
 const CollectionTableRecordsIdRoute =
   CollectionTableRecordsIdRouteImport.update({
     id: '/table/records/$id',
     path: '/table/records/$id',
+    getParentRoute: () => CollectionRouteRoute,
+  } as any)
+const CollectionTableArtistRecordRoute =
+  CollectionTableArtistRecordRouteImport.update({
+    id: '/table/$artist/$record',
+    path: '/table/$artist/$record',
     getParentRoute: () => CollectionRouteRoute,
   } as any)
 
@@ -180,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/api/records': typeof ApiRecordsRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/grid/': typeof GridIndexRoute
+  '/$artist/$record': typeof CollectionArtistRecordRoute
   '/records/$id': typeof CollectionRecordsIdRoute
   '/admin/records/$id': typeof AdminRecordsIdRoute
   '/admin/records/new': typeof AdminRecordsNewRoute
@@ -188,11 +221,15 @@ export interface FileRoutesByFullPath {
   '/api/cron/$job': typeof ApiCronJobRoute
   '/api/discogs-cover/$id': typeof ApiDiscogsCoverIdRoute
   '/api/inbound/daily-record': typeof ApiInboundDailyRecordRoute
+  '/api/og/$': typeof ApiOgSplatRoute
   '/api/photos/$': typeof ApiPhotosSplatRoute
   '/api/records/lite': typeof ApiRecordsLiteRoute
   '/grid/records/$id': typeof GridRecordsIdRoute
+  '/$artist/': typeof CollectionArtistIndexRoute
   '/table/': typeof CollectionTableIndexRoute
+  '/table/$artist/$record': typeof CollectionTableArtistRecordRoute
   '/table/records/$id': typeof CollectionTableRecordsIdRoute
+  '/table/$artist/': typeof CollectionTableArtistIndexRoute
 }
 export interface FileRoutesByTo {
   '/404': typeof R404Route
@@ -206,6 +243,7 @@ export interface FileRoutesByTo {
   '/': typeof CollectionIndexRoute
   '/admin': typeof AdminIndexRoute
   '/grid': typeof GridIndexRoute
+  '/$artist/$record': typeof CollectionArtistRecordRoute
   '/records/$id': typeof CollectionRecordsIdRoute
   '/admin/records/$id': typeof AdminRecordsIdRoute
   '/admin/records/new': typeof AdminRecordsNewRoute
@@ -214,11 +252,15 @@ export interface FileRoutesByTo {
   '/api/cron/$job': typeof ApiCronJobRoute
   '/api/discogs-cover/$id': typeof ApiDiscogsCoverIdRoute
   '/api/inbound/daily-record': typeof ApiInboundDailyRecordRoute
+  '/api/og/$': typeof ApiOgSplatRoute
   '/api/photos/$': typeof ApiPhotosSplatRoute
   '/api/records/lite': typeof ApiRecordsLiteRoute
   '/grid/records/$id': typeof GridRecordsIdRoute
+  '/$artist': typeof CollectionArtistIndexRoute
   '/table': typeof CollectionTableIndexRoute
+  '/table/$artist/$record': typeof CollectionTableArtistRecordRoute
   '/table/records/$id': typeof CollectionTableRecordsIdRoute
+  '/table/$artist': typeof CollectionTableArtistIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -235,6 +277,7 @@ export interface FileRoutesById {
   '/_collection/': typeof CollectionIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/grid/': typeof GridIndexRoute
+  '/_collection/$artist/$record': typeof CollectionArtistRecordRoute
   '/_collection/records/$id': typeof CollectionRecordsIdRoute
   '/admin/records/$id': typeof AdminRecordsIdRoute
   '/admin/records/new': typeof AdminRecordsNewRoute
@@ -243,11 +286,15 @@ export interface FileRoutesById {
   '/api/cron/$job': typeof ApiCronJobRoute
   '/api/discogs-cover/$id': typeof ApiDiscogsCoverIdRoute
   '/api/inbound/daily-record': typeof ApiInboundDailyRecordRoute
+  '/api/og/$': typeof ApiOgSplatRoute
   '/api/photos/$': typeof ApiPhotosSplatRoute
   '/api/records/lite': typeof ApiRecordsLiteRoute
   '/grid/records/$id': typeof GridRecordsIdRoute
+  '/_collection/$artist/': typeof CollectionArtistIndexRoute
   '/_collection/table/': typeof CollectionTableIndexRoute
+  '/_collection/table/$artist/$record': typeof CollectionTableArtistRecordRoute
   '/_collection/table/records/$id': typeof CollectionTableRecordsIdRoute
+  '/_collection/table/$artist/': typeof CollectionTableArtistIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -264,6 +311,7 @@ export interface FileRouteTypes {
     | '/api/records'
     | '/admin/'
     | '/grid/'
+    | '/$artist/$record'
     | '/records/$id'
     | '/admin/records/$id'
     | '/admin/records/new'
@@ -272,11 +320,15 @@ export interface FileRouteTypes {
     | '/api/cron/$job'
     | '/api/discogs-cover/$id'
     | '/api/inbound/daily-record'
+    | '/api/og/$'
     | '/api/photos/$'
     | '/api/records/lite'
     | '/grid/records/$id'
+    | '/$artist/'
     | '/table/'
+    | '/table/$artist/$record'
     | '/table/records/$id'
+    | '/table/$artist/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/404'
@@ -290,6 +342,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/grid'
+    | '/$artist/$record'
     | '/records/$id'
     | '/admin/records/$id'
     | '/admin/records/new'
@@ -298,11 +351,15 @@ export interface FileRouteTypes {
     | '/api/cron/$job'
     | '/api/discogs-cover/$id'
     | '/api/inbound/daily-record'
+    | '/api/og/$'
     | '/api/photos/$'
     | '/api/records/lite'
     | '/grid/records/$id'
+    | '/$artist'
     | '/table'
+    | '/table/$artist/$record'
     | '/table/records/$id'
+    | '/table/$artist'
   id:
     | '__root__'
     | '/_collection'
@@ -318,6 +375,7 @@ export interface FileRouteTypes {
     | '/_collection/'
     | '/admin/'
     | '/grid/'
+    | '/_collection/$artist/$record'
     | '/_collection/records/$id'
     | '/admin/records/$id'
     | '/admin/records/new'
@@ -326,11 +384,15 @@ export interface FileRouteTypes {
     | '/api/cron/$job'
     | '/api/discogs-cover/$id'
     | '/api/inbound/daily-record'
+    | '/api/og/$'
     | '/api/photos/$'
     | '/api/records/lite'
     | '/grid/records/$id'
+    | '/_collection/$artist/'
     | '/_collection/table/'
+    | '/_collection/table/$artist/$record'
     | '/_collection/table/records/$id'
+    | '/_collection/table/$artist/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -345,6 +407,7 @@ export interface RootRouteChildren {
   ApiCronJobRoute: typeof ApiCronJobRoute
   ApiDiscogsCoverIdRoute: typeof ApiDiscogsCoverIdRoute
   ApiInboundDailyRecordRoute: typeof ApiInboundDailyRecordRoute
+  ApiOgSplatRoute: typeof ApiOgSplatRoute
   ApiPhotosSplatRoute: typeof ApiPhotosSplatRoute
   GridRecordsIdRoute: typeof GridRecordsIdRoute
 }
@@ -449,6 +512,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CollectionTableIndexRouteImport
       parentRoute: typeof CollectionRouteRoute
     }
+    '/_collection/$artist/': {
+      id: '/_collection/$artist/'
+      path: '/$artist'
+      fullPath: '/$artist/'
+      preLoaderRoute: typeof CollectionArtistIndexRouteImport
+      parentRoute: typeof CollectionRouteRoute
+    }
     '/grid/records/$id': {
       id: '/grid/records/$id'
       path: '/grid/records/$id'
@@ -468,6 +538,13 @@ declare module '@tanstack/react-router' {
       path: '/api/photos/$'
       fullPath: '/api/photos/$'
       preLoaderRoute: typeof ApiPhotosSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/og/$': {
+      id: '/api/og/$'
+      path: '/api/og/$'
+      fullPath: '/api/og/$'
+      preLoaderRoute: typeof ApiOgSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/inbound/daily-record': {
@@ -526,6 +603,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CollectionRecordsIdRouteImport
       parentRoute: typeof CollectionRouteRoute
     }
+    '/_collection/$artist/$record': {
+      id: '/_collection/$artist/$record'
+      path: '/$artist/$record'
+      fullPath: '/$artist/$record'
+      preLoaderRoute: typeof CollectionArtistRecordRouteImport
+      parentRoute: typeof CollectionRouteRoute
+    }
+    '/_collection/table/$artist/': {
+      id: '/_collection/table/$artist/'
+      path: '/table/$artist'
+      fullPath: '/table/$artist/'
+      preLoaderRoute: typeof CollectionTableArtistIndexRouteImport
+      parentRoute: typeof CollectionRouteRoute
+    }
     '/_collection/table/records/$id': {
       id: '/_collection/table/records/$id'
       path: '/table/records/$id'
@@ -533,21 +624,36 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CollectionTableRecordsIdRouteImport
       parentRoute: typeof CollectionRouteRoute
     }
+    '/_collection/table/$artist/$record': {
+      id: '/_collection/table/$artist/$record'
+      path: '/table/$artist/$record'
+      fullPath: '/table/$artist/$record'
+      preLoaderRoute: typeof CollectionTableArtistRecordRouteImport
+      parentRoute: typeof CollectionRouteRoute
+    }
   }
 }
 
 interface CollectionRouteRouteChildren {
   CollectionIndexRoute: typeof CollectionIndexRoute
+  CollectionArtistRecordRoute: typeof CollectionArtistRecordRoute
   CollectionRecordsIdRoute: typeof CollectionRecordsIdRoute
+  CollectionArtistIndexRoute: typeof CollectionArtistIndexRoute
   CollectionTableIndexRoute: typeof CollectionTableIndexRoute
+  CollectionTableArtistRecordRoute: typeof CollectionTableArtistRecordRoute
   CollectionTableRecordsIdRoute: typeof CollectionTableRecordsIdRoute
+  CollectionTableArtistIndexRoute: typeof CollectionTableArtistIndexRoute
 }
 
 const CollectionRouteRouteChildren: CollectionRouteRouteChildren = {
   CollectionIndexRoute: CollectionIndexRoute,
+  CollectionArtistRecordRoute: CollectionArtistRecordRoute,
   CollectionRecordsIdRoute: CollectionRecordsIdRoute,
+  CollectionArtistIndexRoute: CollectionArtistIndexRoute,
   CollectionTableIndexRoute: CollectionTableIndexRoute,
+  CollectionTableArtistRecordRoute: CollectionTableArtistRecordRoute,
   CollectionTableRecordsIdRoute: CollectionTableRecordsIdRoute,
+  CollectionTableArtistIndexRoute: CollectionTableArtistIndexRoute,
 }
 
 const CollectionRouteRouteWithChildren = CollectionRouteRoute._addFileChildren(
@@ -604,6 +710,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronJobRoute: ApiCronJobRoute,
   ApiDiscogsCoverIdRoute: ApiDiscogsCoverIdRoute,
   ApiInboundDailyRecordRoute: ApiInboundDailyRecordRoute,
+  ApiOgSplatRoute: ApiOgSplatRoute,
   ApiPhotosSplatRoute: ApiPhotosSplatRoute,
   GridRecordsIdRoute: GridRecordsIdRoute,
 }

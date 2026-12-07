@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { collectionMeta, pageHead } from "#/lib/page-meta";
 import { publicRecordsQueryOptions } from "#/lib/records-queries";
 
 /**
@@ -9,4 +10,8 @@ import { publicRecordsQueryOptions } from "#/lib/records-queries";
 export const Route = createFileRoute("/_collection/table/")({
 	loader: ({ context }) =>
 		context.queryClient.ensureQueryData(publicRecordsQueryOptions),
+	head: ({ loaderData }) =>
+		loaderData
+			? pageHead({ ...collectionMeta(loaderData.length), path: "/table" })
+			: {},
 });

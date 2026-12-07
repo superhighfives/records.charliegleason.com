@@ -44,7 +44,8 @@ import {
 import { displayCoverKey, photoUrl } from "#/lib/cover";
 import { emojiSrc } from "#/lib/emoji";
 import { DEFAULT_FILTER_SETTINGS } from "#/lib/filter-settings";
-import { recordIdParam } from "#/lib/records-path";
+import type { PublicRecord } from "#/lib/records";
+import type { RecordPaths } from "#/lib/records-path";
 import { publicRecordsQueryOptions } from "#/lib/records-queries";
 import { filterSettingsQueryOptions } from "#/lib/settings-queries";
 import { cn } from "#/lib/utils";
@@ -118,18 +119,30 @@ const WallGrid = lazy(() =>
  * The public collection — the 3D record wall (`layout: "wall"`, at `/`) or the
  * table (`"table"`, at `/table`) — with a record drawer overlaid on top.
  * The open record is driven by `selectedId`, which comes from the route —
- * `null` on the collection, the path id on `…/records/<id>-<slug>`. Every
- * route renders this one component so the collection (and the text filter,
- * held in context) survive opening and closing a record.
+ * `null` on the collection, the record at `…/<artist>/<title>`. `artist`
+ * narrows the collection to one artist's records (their page, `/<artist>`).
+ * Every route renders this one component so the collection (and the text
+ * filter, held in context) survive opening and closing a record.
  */
 export function CollectionView({
 	selectedId,
 	layout,
+	paths,
+	artist,
 }: {
 	selectedId: number | null;
 	layout: "wall" | "table";
+	paths: RecordPaths<PublicRecord>;
+	artist: string | null;
 }) {
-	const { data } = useSuspenseQuery(publicRecordsQueryOptions);
+	const { data: everything } = useSuspenseQuery(publicRecordsQueryOptions);
+	// On an artist's page, everything below — the hero's count, the stats, the
+	// filters, the wall or table, paging — only sees their records.
+	const data = useMemo(
+		() => (artist ? paths.byArtist(artist) : everything),
+		[artist, paths, everything],
+	);
+	const artistName = artist ? (data[0]?.artist ?? null) : null;
 	// Prefetched by the layout's loader; the defaults only cover a failed fetch.
 	const { data: filterSettings = DEFAULT_FILTER_SETTINGS } = useQuery(
 		filterSettingsQueryOptions,
@@ -140,29 +153,39 @@ export function CollectionView({
 	const wallMode = layout === "wall";
 	useWallPage(wallMode);
 
-	// The open record lives in the URL path (`/records/<id>-<slug>`). Opening
+	// The open record lives in the URL path (`/<artist>/<title>`). Opening
 	// pushes a history entry so the back button steps back out of a record;
 	// paging + closing replace so arrow-keying through the collection (and the
 	// close) don't flood the stack. Setting the animate flag before navigating
 	// makes an in-app open slide in (a direct-nav open never runs this).
 	const openRecord = useCallback(
 		(
-			r: { id: number; title: string | null } | null,
+			r: { id: number } | null,
 			{ replace = false }: { replace?: boolean } = {},
 		) => {
-			animateOpenRef.current = r != null;
-			// Records open and close within the layout they were opened from.
+			const slugs = r ? paths.slugsOf(r.id) : undefined;
+			animateOpenRef.current = slugs != null;
+			// Records open and close within the layout they were opened from,
+			// and close back to the artist's page if that's where they opened.
 			const table = layout === "table";
-			return r
-				? navigate({
-						to: table ? "/table/records/$id" : "/records/$id",
-						params: { id: recordIdParam(r) },
-						replace,
-						resetScroll: false,
-					})
-				: navigate({ to: table ? "/table" : "/", replace, resetScroll: false });
+			const options = { replace, resetScroll: false };
+			if (slugs) {
+				return navigate({
+					to: table ? "/table/$artist/$record" : "/$artist/$record",
+					params: slugs,
+					...options,
+				});
+			}
+			if (artist) {
+				return navigate({
+					to: table ? "/table/$artist" : "/$artist",
+					params: { artist },
+					...options,
+				});
+			}
+			return navigate({ to: table ? "/table" : "/", ...options });
 		},
-		[navigate, animateOpenRef, layout],
+		[navigate, animateOpenRef, layout, paths, artist],
 	);
 
 	const closeRecord = useCallback(
@@ -315,7 +338,7 @@ export function CollectionView({
 
 	// The statement writing itself in *is* the load (see `CollectionHero`);
 	// everything else follows it in once it's done.
-	const revealMs = heroDurationMs(data.length);
+	const revealMs = heroDurationMs(data.length, artistName);
 
 	const emptyMessage =
 		data.length === 0
@@ -377,7 +400,7 @@ export function CollectionView({
 						settings={filterSettings}
 						onChange={setFilters}
 					/>
-					<ViewMenu layout={layout} />
+					<ViewMenu layout={layout} artist={artist} />
 				</div>
 			</div>
 
@@ -434,6 +457,8 @@ export function CollectionView({
 							<RecordPanel
 								key={shown.record.id}
 								record={shown.record}
+								slugs={paths.slugsOf(shown.record.id)}
+								layout={layout}
 								paging={wallMode ? "horizontal" : "vertical"}
 								onPrev={() => pageBy(-1)}
 								onNext={() => pageBy(1)}
@@ -468,8 +493,12 @@ export function CollectionView({
 							// The stats sentence follows the statement in.
 							style={{ "--hero-ms": `${revealMs}ms` } as CSSProperties}
 						>
-							<CollectionHero count={data.length} />
-							<CollectionStatsSentence records={data} intro />
+							<CollectionHero count={data.length} artist={artistName} />
+							<CollectionStatsSentence
+								records={data}
+								artist={artistName}
+								intro
+							/>
 							<WallPlaque records={data} />
 						</div>
 					)}
@@ -494,7 +523,9 @@ export function CollectionView({
 		// and holds `opacity: 0` for its own delay rather than flashing in at
 		// full opacity before its turn.
 		<Fragment key="table">
-			{!search.trim() && <CollectionHero count={data.length} />}
+			{!search.trim() && (
+				<CollectionHero count={data.length} artist={artistName} />
+			)}
 
 			<div
 				className="fade-in min-h-[70vh]"
@@ -525,7 +556,7 @@ export function CollectionView({
 
 			<footer className="mt-16 border-t border-border pt-32 text-xs text-muted-foreground">
 				<div>
-					<CollectionStatsSentence records={data} />
+					<CollectionStatsSentence records={data} artist={artistName} />
 				</div>
 				<div className="mt-24 flex flex-wrap items-end justify-between gap-4">
 					<div>
