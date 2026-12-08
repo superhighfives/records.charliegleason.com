@@ -1,13 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { loadRecordRoute } from "#/lib/record-route";
+import { redirectLegacyRecord } from "#/lib/record-route";
 
 /**
- * A public record's page on the table: `/table/records/<id>-<title-slug>`
- * (see `loadRecordRoute`). No component: the `_collection` layout opens the
- * drawer over the table.
+ * The table's old permalink, `/table/records/<id>-<title-slug>`: redirects to
+ * `/table/<artist>/<title>` (see `records.$id.tsx`).
  */
 export const Route = createFileRoute("/_collection/table/records/$id")({
 	loader: ({ context, params }) =>
-		loadRecordRoute(context.queryClient, params.id, "table"),
+		redirectLegacyRecord(context.queryClient, params.id, "table"),
 });

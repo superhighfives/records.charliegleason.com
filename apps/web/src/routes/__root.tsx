@@ -11,6 +11,12 @@ import { DebugOverlay } from "../components/debug-overlay";
 import { Toaster } from "../components/ui/sonner";
 import ClerkProvider from "../integrations/clerk/provider";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
+import {
+	COLLECTION_OG_PATH,
+	SITE_DESCRIPTION,
+	SITE_NAME,
+	SITE_ORIGIN,
+} from "../lib/page-meta";
 import appCss from "../styles.css?url";
 
 interface MyRouterContext {
@@ -27,41 +33,29 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				name: "viewport",
 				content: "width=device-width, initial-scale=1",
 			},
-			{
-				name: "description",
-				content: "Charlie Gleason's vinyl record collection.",
-			},
-			{
-				title: "Records · charliegleason.com",
-			},
+			{ name: "description", content: SITE_DESCRIPTION },
+			{ title: SITE_NAME },
 			{
 				name: "theme-color",
 				content: "#fbe047",
 			},
-			// Open Graph
+			// Open Graph — the collection's defaults. A record's or an artist's
+			// page overrides these with its own (see `pageHead` in page-meta.ts).
 			{ property: "og:type", content: "website" },
-			{ property: "og:title", content: "Records · charliegleason.com" },
-			{
-				property: "og:description",
-				content: "Charlie Gleason's vinyl record collection.",
-			},
-			{ property: "og:url", content: "https://records.charliegleason.com/" },
-			{
-				property: "og:image",
-				content: "https://records.charliegleason.com/og-image.png",
-			},
+			{ property: "og:site_name", content: SITE_NAME },
+			{ property: "og:title", content: SITE_NAME },
+			{ property: "og:description", content: SITE_DESCRIPTION },
+			{ property: "og:url", content: `${SITE_ORIGIN}/` },
+			{ property: "og:image", content: `${SITE_ORIGIN}${COLLECTION_OG_PATH}` },
 			{ property: "og:image:width", content: "1200" },
 			{ property: "og:image:height", content: "630" },
 			// Twitter
 			{ name: "twitter:card", content: "summary_large_image" },
-			{ name: "twitter:title", content: "Records · charliegleason.com" },
-			{
-				name: "twitter:description",
-				content: "Charlie Gleason's vinyl record collection.",
-			},
+			{ name: "twitter:title", content: SITE_NAME },
+			{ name: "twitter:description", content: SITE_DESCRIPTION },
 			{
 				name: "twitter:image",
-				content: "https://records.charliegleason.com/og-image.png",
+				content: `${SITE_ORIGIN}${COLLECTION_OG_PATH}`,
 			},
 		],
 		links: [

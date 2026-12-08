@@ -12,9 +12,15 @@ import {
 /**
  * The "…" at the end of the bottom bar, after the filters: a menu with the
  * two views and a link to the main site (see `[data-view-menu]` in
- * styles.css).
+ * styles.css). On an artist's page, the views stay on that artist.
  */
-export function ViewMenu({ layout }: { layout: "wall" | "table" }) {
+export function ViewMenu({
+	layout,
+	artist,
+}: {
+	layout: "wall" | "table";
+	artist: string | null;
+}) {
 	return (
 		<div data-view-menu>
 			<DropdownMenu modal={false}>
@@ -29,13 +35,21 @@ export function ViewMenu({ layout }: { layout: "wall" | "table" }) {
 					className="min-w-44 rounded-2xl p-1.5"
 				>
 					<DropdownMenuItem asChild className="rounded-full px-3">
-						<Link to="/">
+						<Link
+							{...(artist
+								? { to: "/$artist", params: { artist } }
+								: { to: "/" })}
+						>
 							Wall view
 							{layout === "wall" && <Check className="ml-auto size-4" />}
 						</Link>
 					</DropdownMenuItem>
 					<DropdownMenuItem asChild className="rounded-full px-3">
-						<Link to="/table">
+						<Link
+							{...(artist
+								? { to: "/table/$artist", params: { artist } }
+								: { to: "/table" })}
+						>
 							Table view
 							{layout === "table" && <Check className="ml-auto size-4" />}
 						</Link>

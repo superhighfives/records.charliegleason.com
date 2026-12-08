@@ -69,7 +69,7 @@ import {
 	unlinkCopy,
 	unpublishRecord,
 } from "#/lib/records";
-import { recordPath } from "#/lib/records-path";
+import { recordPermalink } from "#/lib/records-path";
 import { recordQueryOptions, recordsQueryOptions } from "#/lib/records-queries";
 import {
 	DEFAULT_REFRAME_PARAMS,
@@ -1142,7 +1142,10 @@ function RecordDetail() {
 										// A published record has a live public page — link the badge to it.
 										href={
 											record.status === "complete"
-												? recordPath({ id: record.id, title: record.title })
+												? recordPermalink({
+														id: record.id,
+														title: record.title,
+													})
 												: undefined
 										}
 									/>

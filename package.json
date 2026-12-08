@@ -20,6 +20,7 @@
     "db:migrate": "cd apps/web && wrangler d1 migrations apply records --remote"
   },
   "dependencies": {
+    "@cf-wasm/og": "^0.5.0",
     "@cf-wasm/photon": "^0.3.6",
     "@clerk/backend": "^3.8.2",
     "@clerk/clerk-react": "^5.61.3",
@@ -77,7 +78,6 @@
     "@types/turndown": "^5.0.6",
     "@vitejs/plugin-react": "^6.0.1",
     "jsdom": "^28.1.0",
-    "sharp": "^0.35.3",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.5",
