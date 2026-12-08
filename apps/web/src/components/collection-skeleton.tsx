@@ -1,5 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 
 import { isTablePath } from "#/lib/records-path";
 
@@ -38,9 +39,22 @@ export function CollectionSkeleton() {
  * Gone once the scene is up (`data-wall-ready`, see `.wall-loading`).
  */
 export function WallLoading() {
+	const ref = useRef<HTMLOutputElement>(null);
+	// The hint waits a beat before fading in (`.loading-hint`), so a quick
+	// load never flashes it. But the wall is loaded in stages — this route's
+	// skeleton, the fonts, then the scene — each mounting a `WallLoading` of
+	// its own, and each would start that wait over, leaving a slow load blank
+	// for longer than it should be. So the wait counts from the page's start:
+	// past it, the spinner's already there.
+	useLayoutEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const delay = Number.parseFloat(getComputedStyle(el).animationDelay) * 1000;
+		el.style.animationDelay = `${delay - performance.now()}ms`;
+	}, []);
 	return (
 		<div className="wall-loading">
-			<output aria-live="polite" className="loading-hint">
+			<output ref={ref} aria-live="polite" className="loading-hint">
 				<LoaderCircle
 					aria-hidden
 					className="size-5 animate-spin"

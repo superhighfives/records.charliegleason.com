@@ -1086,9 +1086,23 @@ a {
 .record-sheet {
   will-change: transform, opacity;
 }
+/* A record linked to directly (collection-view.tsx) is open from the first
+   paint, so it fades in where it sits rather than sliding: something to read
+   straight away while the wall loads behind it. */
+.record-sheet[data-enter="fade"][data-state="open"] {
+  animation: record-sheet-fade-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes record-sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .record-sheet[data-state] {
     --tw-duration: 0ms;
+  }
+  .record-sheet[data-enter="fade"][data-state="open"] {
+    animation-duration: 0.01ms;
   }
 }
 
@@ -1354,6 +1368,19 @@ a {
 }
 :root[data-wall-ready] .wall-loading {
   display: none;
+}
+/* With a record's panel open over the loading wall (a direct link), the
+   spinner centres in the space beside the panel, not under it. The panel's
+   width and inset are its own (collection-view.tsx's `SheetContent`). */
+@media (min-width: 640px) {
+  :root[data-wall-focus] .wall-loading {
+    padding-right: calc(28rem + 1.5rem);
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-wall-focus] .wall-loading {
+    padding-right: calc(28rem + 4rem);
+  }
 }
 
 /* `?hero=` prototypes (hero-modes.ts). The plaque only shows in its own

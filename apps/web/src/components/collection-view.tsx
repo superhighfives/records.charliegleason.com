@@ -328,6 +328,17 @@ export function CollectionView({
 		wasOpenRef.current = open;
 		if (open) animateOpenRef.current = false;
 	}, [open, animateOpenRef]);
+	// A record linked to directly is open from the page's first paint. It
+	// doesn't slide in (that would read as a spurious transition on load),
+	// but it doesn't just appear either: it fades in, while the wall loads
+	// behind it (see `.record-sheet[data-enter="fade"]`). Only for that first
+	// open — once it's closed, records open from the page slide in as usual.
+	const [linkedDirectly] = useState(() => selectedId != null);
+	const firstOpenRef = useRef(true);
+	useEffect(() => {
+		if (!open) firstOpenRef.current = false;
+	}, [open]);
+	const fadeIn = linkedDirectly && firstOpenRef.current;
 
 	// Reuse the route's own loading skeleton as the font-loading gate too —
 	// see `useFontsReady`. The data-loading and font-loading phases then read
@@ -424,6 +435,7 @@ export function CollectionView({
 							: "sm:bottom-6 sm:h-auto lg:bottom-16",
 					)}
 					enterAnimation={enterAnimation}
+					data-enter={fadeIn ? "fade" : undefined}
 					// Start keyboard focus on the close button rather than the
 					// first control in the panel (the previous-record arrow).
 					// Opened from the keyboard, focus starts on the close button
