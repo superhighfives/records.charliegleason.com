@@ -8,6 +8,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { CollectionUIProvider } from "../components/collection-ui";
 import { DebugOverlay } from "../components/debug-overlay";
+import { SiteMark } from "../components/site-mark";
 import { Toaster } from "../components/ui/sonner";
 import ClerkProvider from "../integrations/clerk/provider";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
@@ -128,6 +129,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 					<CollectionUIProvider>
 						<div className="flex min-h-0 flex-1 flex-col">{children}</div>
 					</CollectionUIProvider>
+					<SiteMark />
 					<Toaster />
 					<DebugOverlay />
 					{/* Dev-only: keep the router/query devtools out of the production bundle. */}

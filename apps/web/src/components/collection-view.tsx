@@ -1,6 +1,6 @@
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import {
 	type CSSProperties,
 	Fragment,
@@ -42,7 +42,6 @@ import {
 	type TableSort,
 } from "#/lib/collection-filters";
 import { displayCoverKey, photoUrl } from "#/lib/cover";
-import { RECORDS_EMOJI } from "#/lib/emoji";
 import { DEFAULT_FILTER_SETTINGS } from "#/lib/filter-settings";
 import type { PublicRecord } from "#/lib/records";
 import type { RecordPaths } from "#/lib/records-path";
@@ -365,8 +364,9 @@ export function CollectionView({
 		<>
 			<h1 className="sr-only">Records — Charlie Gleason's vinyl collection</h1>
 			{/* No header: the big statement is the page's opening. The home
-			    link, search and the theme toggle live in one small floating pill
-			    in the corner instead, so they're always within reach without a
+			    link (`SiteMark`, drawn over the pill's slot for it), search and
+			    the theme toggle live in one small floating pill in the corner
+			    instead, so they're always within reach without a
 			    bar across the page. Opaque rather than backdrop-blurred — it sits
 			    over the table for the whole scroll, and a blur under it would be
 			    recomposited every scroll frame. */}
@@ -374,15 +374,9 @@ export function CollectionView({
 				className="floating-controls rise-in"
 				style={{ animationDelay: `${revealMs}ms` }}
 			>
-				<Link to="/" className="block shrink-0" title="Records">
-					<img
-						src={RECORDS_EMOJI}
-						alt="Records home"
-						width={28}
-						height={28}
-						className="size-7"
-					/>
-				</Link>
+				{/* The mark's slot: it's drawn on its own, above the routes, so it
+				    stays put while the pill comes and goes (see `SiteMark`). */}
+				<span aria-hidden className="block size-7 shrink-0" />
 				<Input
 					ref={searchRef}
 					aria-keyshortcuts="/"

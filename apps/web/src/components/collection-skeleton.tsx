@@ -2,7 +2,6 @@ import { useLocation } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 
-import { RECORDS_EMOJI } from "#/lib/emoji";
 import { isTablePath } from "#/lib/records-path";
 
 /**
@@ -36,7 +35,7 @@ export function CollectionSkeleton() {
 
 /**
  * The wall while it loads: the wall's own black / white, edge to edge, with
- * the site's mark where the home link will be and a spinner in the middle.
+ * a spinner in the middle (and the site's mark above it — `SiteMark`).
  * Fades away once the scene is up (`data-wall-ready`, see `.wall-loading`).
  */
 export function WallLoading() {
@@ -55,14 +54,6 @@ export function WallLoading() {
 	}, []);
 	return (
 		<div className="wall-loading">
-			{/* Where the home link will be, in the search pill's corner. */}
-			<img
-				src={RECORDS_EMOJI}
-				alt=""
-				width={28}
-				height={28}
-				className="wall-loading-logo"
-			/>
 			<output ref={ref} aria-live="polite" className="loading-hint">
 				<LoaderCircle
 					aria-hidden
