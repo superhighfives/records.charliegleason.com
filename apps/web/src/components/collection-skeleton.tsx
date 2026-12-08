@@ -36,18 +36,17 @@ export function CollectionSkeleton() {
 
 /**
  * The wall while it loads: the wall's own black / white, edge to edge, with
- * the site's mark where the home link will be and a spinner in the middle
- * (if the wait runs long — see `.loading-hint`). Fades away once the scene
- * is up (`data-wall-ready`, see `.wall-loading`).
+ * the site's mark where the home link will be and a spinner in the middle.
+ * Fades away once the scene is up (`data-wall-ready`, see `.wall-loading`).
  */
 export function WallLoading() {
 	const ref = useRef<HTMLOutputElement>(null);
-	// The hint waits a beat before fading in (`.loading-hint`), so a quick
-	// load never flashes it. But the wall is loaded in stages — this route's
+	// The spinner fades in from the first paint (`.wall-loading
+	// .loading-hint`). But the wall is loaded in stages — this route's
 	// skeleton, the fonts, then the scene — each mounting a `WallLoading` of
-	// its own, and each would start that wait over, leaving a slow load blank
-	// for longer than it should be. So the wait counts from the page's start:
-	// past it, the spinner's already there.
+	// its own, and each would start that fade over, flickering the spinner at
+	// every hand-off. So its clock runs from the page's start: once that's
+	// past, a new one's already showing.
 	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return;

@@ -1057,6 +1057,12 @@ a {
 .loading-hint {
   animation: hero-word-in 600ms ease-out 1200ms both;
 }
+/* The wall's spinner is there from the first paint: its load is a black
+   screen otherwise (collection-skeleton.tsx). */
+.wall-loading .loading-hint {
+  animation-duration: 300ms;
+  animation-delay: 0ms;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .hero-word,

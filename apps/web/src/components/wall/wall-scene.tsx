@@ -202,6 +202,11 @@ const SLIP_PEEK = 0.1;
 const SLIP_PULL = 0.07;
 /** Most the camera closes in on a selected record (a share of its distance). */
 const FOCUS_ZOOM = 0.38;
+/**
+ * The longest a direct link's wall waits on its record's cover before
+ * showing anyway (see `revealed`).
+ */
+const REVEAL_WAIT_MS = 4000;
 /** The camera's move to (and between, and away from) a selected record. */
 const CAMERA_MOVE_S = 0.9;
 /** `?hero=facts`: visits are slower, and closer in less, than selecting a record. */
@@ -848,17 +853,27 @@ function Wall({
 		hovered.current = null;
 	}, [instances]);
 
-	// The scene's up: the page can show its hero and controls (until now
-	// it shows only a spinner — see `[data-wall-page]`). Only set here, never
-	// cleared: the scene unmounts whenever a search or filter empties the
-	// wall, and clearing it then would hide the page — search box included —
-	// behind the spinner for good. `CollectionView` clears it on leaving the wall.
+	// Once the scene's up, the page can show its hero and controls (until
+	// then it shows only a spinner — see `[data-wall-page]`), set from the
+	// frame loop (`revealed`, below). Only set, never cleared: the scene
+	// unmounts whenever a search or filter empties the wall, and clearing it
+	// then would hide the page — search box included — behind the spinner for
+	// good. `CollectionView` clears it on leaving the wall.
 	useEffect(() => {
-		document.documentElement.dataset.wallReady = "";
 		return () => {
 			delete document.documentElement.dataset.wallHeroGone;
 		};
 	}, []);
+	/**
+	 * Whether the scene's been revealed (`data-wall-ready`). With a record
+	 * open from the start (a direct link), not until its cover's in and fully
+	 * faded up: until then its spot is the bare wall under the spotlight, a
+	 * pool of light where the record should be. Capped by
+	 * {@link REVEAL_WAIT_MS}, so a slow or missing cover can't hold the
+	 * spinner up for good.
+	 */
+	const revealed = useRef(false);
+	const mountedAt = useRef(performance.now());
 
 	// The shadow-catching wall bows back exactly like the records do (see the
 	// curve in the frame loop), so a record never passes through it.
@@ -1846,6 +1861,20 @@ function Wall({
 			}
 		}
 		if (exiting.length > 0 && !stillLeaving) setExiting([]);
+
+		if (!revealed.current) {
+			const wanted = focusedRecordRef.current;
+			const h = focused >= 0 ? handles.current[focused] : null;
+			const record = focused >= 0 ? insts[focused]?.record : undefined;
+			const coverIn =
+				wanted == null ||
+				(record != null && !displayCoverKey(record)) ||
+				(h?.cover.map != null && (h.cover.userData.fade ?? 1) >= 0.99);
+			if (coverIn || performance.now() - mountedAt.current > REVEAL_WAIT_MS) {
+				revealed.current = true;
+				document.documentElement.dataset.wallReady = "";
+			}
+		}
 	});
 
 	const liveKeys = useMemo(
