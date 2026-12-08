@@ -42,16 +42,13 @@ import {
 	type TableSort,
 } from "#/lib/collection-filters";
 import { displayCoverKey, photoUrl } from "#/lib/cover";
-import { emojiSrc } from "#/lib/emoji";
+import { RECORDS_EMOJI } from "#/lib/emoji";
 import { DEFAULT_FILTER_SETTINGS } from "#/lib/filter-settings";
 import type { PublicRecord } from "#/lib/records";
 import type { RecordPaths } from "#/lib/records-path";
 import { publicRecordsQueryOptions } from "#/lib/records-queries";
 import { filterSettingsQueryOptions } from "#/lib/settings-queries";
 import { cn } from "#/lib/utils";
-
-// charliegleason.com's emoji generator, rendering the 🎵 (musical note) glyph.
-const HERO_EMOJI = emojiSrc("%F0%9F%8E%B5");
 
 // Safety net for `useFontsReady` — a slow/failed font fetch (offline,
 // blocked font CDN) shouldn't wedge the page behind the skeleton forever.
@@ -379,7 +376,7 @@ export function CollectionView({
 			>
 				<Link to="/" className="block shrink-0" title="Records">
 					<img
-						src={HERO_EMOJI}
+						src={RECORDS_EMOJI}
 						alt="Records home"
 						width={28}
 						height={28}

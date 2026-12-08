@@ -1361,13 +1361,40 @@ a {
   background-color: #fff;
   color: #a3a3a3;
   pointer-events: none;
+  /* Fades away once the scene's up (below), uncovering the wall — already
+     framed on the open record, for a direct link (wall-scene.tsx). */
+  transition:
+    opacity 600ms ease-out,
+    visibility 0s linear 600ms;
 }
 .dark .wall-loading {
   background-color: #000;
   color: #737373;
 }
 :root[data-wall-ready] .wall-loading {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+}
+/* The mark sits exactly where the search pill's home link will be: the
+   pill's corner inset, plus its border and padding (`.floating-controls`),
+   and centred in its 2rem row. */
+.wall-loading-logo {
+  position: absolute;
+  top: calc(1rem + 1px + 0.375rem + 0.125rem);
+  left: calc(1rem + 1px + 0.625rem);
+  width: 1.75rem;
+  height: 1.75rem;
+}
+@media (min-width: 640px) {
+  .wall-loading-logo {
+    top: calc(1.5rem + 1px + 0.375rem + 0.125rem);
+    left: calc(1.5rem + 1px + 0.625rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall-loading {
+    transition: none;
+  }
 }
 /* With a record's panel open over the loading wall (a direct link), the
    spinner centres in the space beside the panel, not under it. The panel's

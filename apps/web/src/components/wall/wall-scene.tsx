@@ -762,6 +762,12 @@ function Wall({
 	 * straight, smooth ease.
 	 */
 	const cam = useRef({ x: 0, y: Number.NaN, zoom: 0 });
+	/**
+	 * Until the scene's first framing: a record open from the start (a direct
+	 * link) is framed from the first frame — the camera there, the room
+	 * dimmed — rather than travelled to, so the wall fades in on it.
+	 */
+	const opening = useRef(true);
 	const camTween = useRef({
 		x: 0,
 		y: 0,
@@ -1317,13 +1323,17 @@ function Wall({
 			tw.x = c.x;
 			tw.y = c.y;
 			tw.zoom = c.zoom;
-			tw.t = 0;
+			tw.t = opening.current ? 1 : 0;
 			tw.key = focused;
 			if (spot.current) {
 				tw.lightX = spot.current.position.x;
 				tw.lightY = spot.current.position.y - 0.6;
 			}
 			tw.down = lightsDown.current;
+		}
+		// Opened once the record asked for is framed (or there isn't one).
+		if (focusedRecordRef.current == null || focused >= 0) {
+			opening.current = false;
 		}
 		const moveS =
 			visiting && heroMode !== "record" ? FACT_MOVE_S : CAMERA_MOVE_S;

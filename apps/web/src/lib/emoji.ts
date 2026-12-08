@@ -6,3 +6,6 @@
 export function emojiSrc(encoded: string) {
 	return `https://www.charliegleason.com/api/emoji/${encoded}?detailed=false&animated=false`;
 }
+
+/** The site's mark: 🎵 (musical note), in the home link and while loading. */
+export const RECORDS_EMOJI = emojiSrc("%F0%9F%8E%B5");
