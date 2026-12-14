@@ -14,6 +14,16 @@ type Layout = "wall" | "table";
 /** A 404 for the whole page, not just inside the collection's layout. */
 const pageNotFound = () => notFound({ routeId: rootRouteId });
 
+/**
+ * 404 a collection path that no record could have, before any loader reads
+ * D1. Slugs are only `[a-z0-9-]` (uppercase redirects to them), so a segment
+ * with any other character (`/wp-config.php`, `/opt/.env`) is a probe.
+ * Scanner bursts of those overloaded D1 (RECORDS-2C).
+ */
+export function rejectImpossiblePath(pathname: string) {
+	if (!/^[A-Za-z0-9/-]*$/.test(pathname)) throw pageNotFound();
+}
+
 async function loadPaths(queryClient: QueryClient) {
 	const data = await queryClient.ensureQueryData(publicRecordsQueryOptions);
 	return buildRecordPaths(data);

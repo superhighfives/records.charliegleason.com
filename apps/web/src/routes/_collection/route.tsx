@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 
 import { CollectionSkeleton } from "#/components/collection-skeleton";
 import { CollectionView } from "#/components/collection-view";
+import { rejectImpossiblePath } from "#/lib/record-route";
 import { buildRecordPaths, isTablePath } from "#/lib/records-path";
 import { publicRecordsQueryOptions } from "#/lib/records-queries";
 import { filterSettingsQueryOptions } from "#/lib/settings-queries";
@@ -32,6 +33,7 @@ import { filterSettingsQueryOptions } from "#/lib/settings-queries";
  * to catch it.
  */
 export const Route = createFileRoute("/_collection")({
+	beforeLoad: ({ location }) => rejectImpossiblePath(location.pathname),
 	loader: ({ context }) =>
 		Promise.all([
 			context.queryClient.ensureQueryData(publicRecordsQueryOptions),
